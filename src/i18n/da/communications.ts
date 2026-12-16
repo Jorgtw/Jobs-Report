@@ -1,4 +1,10 @@
 export const communications = {
+  photoPrepareError: 'Ugyldigt eller for stort foto. Brug JPEG, PNG eller WebP op til 15 MB. Beskeden blev ikke sendt.',
+  photoPdfError: 'Billederne kunne ikke hentes: PDF blev ikke oprettet. Prøv igen.',
+  photoLabel: 'Vedhæftet foto',
+  photoAttach: 'Vedhæft et foto (JPEG, PNG eller WebP)',
+  photoUploadPartial: 'Beskeden blev sendt, men ikke alle fotos blev uploadet. Kontroller før du prøver igen.',
+  photoSendError: 'Afsendelsen mislykkedes. Kontroller forbindelsen.',
   internalCommunications: "Intern kommunikation",
   internalCommunicationsDesc: "Send og modtag virksomhedsbeskeder i realtid",
   newCommunication: "Ny kommunikation",

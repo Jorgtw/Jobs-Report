@@ -1,4 +1,10 @@
 export const communications = {
+  photoPrepareError: 'Foto no válida o demasiado grande. Usa JPEG, PNG o WebP de hasta 15 MB. El mensaje no se envió.',
+  photoPdfError: 'No se pudieron recuperar las fotos: no se creó el PDF. Inténtalo de nuevo.',
+  photoLabel: 'Foto adjunta',
+  photoAttach: 'Adjuntar una foto (JPEG, PNG o WebP)',
+  photoUploadPartial: 'Mensaje enviado, pero no se cargaron todas las fotos. Comprueba antes de reintentar.',
+  photoSendError: 'No se pudo enviar. Comprueba la conexión.',
   internalCommunications: "Comunicaciones Internas",
   internalCommunicationsDesc: "Envía y recibe mensajes de la empresa en tiempo real",
   newCommunication: "Nueva Comunicación",

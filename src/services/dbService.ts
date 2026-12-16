@@ -1518,6 +1518,8 @@ class DBService {
       companyId: p.company_id || null,
       name: p.title,
       description: p.description || '',
+      checklist: Array.isArray(p.checklist) ? p.checklist : [],
+      additionalContacts: Array.isArray(p.additional_contacts) ? p.additional_contacts : [],
       address: p.site_address || '',
       siteContactName: p.contact_person || '',
       siteContactPhone: p.phone || '',
@@ -1528,7 +1530,7 @@ class DBService {
       notes: p.internal_note || '',
       assignedWorkerIds: p.assigned_worker_ids || [],
       workerCompensations: Object.fromEntries((p.worker_compensations || []).map((c: any) => [c.worker_id, {
-        method: c.method, unitRate: c.unit_rate == null ? undefined : Number(c.unit_rate),
+        method: c.method, hourlyRate: c.hourly_rate == null ? undefined : Number(c.hourly_rate), unitRate: c.unit_rate == null ? undefined : Number(c.unit_rate),
         unitName: c.unit_name || undefined, fixedAmount: c.fixed_amount == null ? undefined : Number(c.fixed_amount)
       }])),
       createdAt: new Date(p.created_at).getTime()
@@ -1540,6 +1542,8 @@ class DBService {
       client_id: p.clientId,
       title: p.name,
       description: p.description,
+      checklist: p.checklist || [],
+      additional_contacts: p.additionalContacts || [],
       site_address: p.address,
       contact_person: p.siteContactName,
       phone: p.siteContactPhone,
@@ -1893,14 +1897,14 @@ class DBService {
         status: 'open',
         metadata: data.metadata || {}
       };
-      const { error } = await supabase.from('internal_communications').insert([payload]);
+      const { data: inserted, error } = await supabase.from('internal_communications').insert([payload]).select('id');
       if (error) throw error;
 
       await supabase
         .from('internal_communications')
         .update({ last_activity_at: new Date().toISOString() })
         .eq('id', data.parentId);
-      return;
+      return (inserted || []).map((row: { id: string }) => row.id);
     }
 
     let payloads = [];
@@ -1944,8 +1948,9 @@ class DBService {
       }];
     }
 
-    const { error } = await supabase.from('internal_communications').insert(payloads);
+    const { data: inserted, error } = await supabase.from('internal_communications').insert(payloads).select('id');
     if (error) throw error;
+    return (inserted || []).map((row: { id: string }) => row.id);
   }
 
   async acknowledgeComm(id: string) {
@@ -2449,7 +2454,7 @@ class DBService {
           totalExpenses: reportExpenses,
           isInternal: isReportInternal,
           sellingPrice: Number(project?.sellingPrice) || Number(project?.hourlyRate) || 0,
-          hourlyCost: Number(user?.hourlyRate) || 0,
+          hourlyCost: terms.hourlyRate ?? (Number(user?.hourlyRate) || 0),
           overtimeCost: Number(user?.overtimeHourlyRate) || 0,
           extraCost: Number(user?.extraCost) || 0,
           isSubcontractor: !!user?.subcontractorId
@@ -2486,7 +2491,7 @@ class DBService {
           hourlyRevenue: isReportInternal ? 0 : sellingPrice,
           cost: financials.cost,
           overtimeCost: Number(user?.overtimeHourlyRate) || 0,
-          hourlyCost: Number(user?.hourlyRate) || 0,
+          hourlyCost: terms.hourlyRate ?? (Number(user?.hourlyRate) || 0),
           personnelCost: financials.personnelCost,
           subcontractorCost: financials.subcontractorCost,
           activityType: r.activityType || 'work',
@@ -2513,7 +2518,7 @@ class DBService {
             totalExpenses: 0,
             isInternal: isReportInternal,
             sellingPrice: sellingPrice,
-            hourlyCost: Number(awUser?.hourlyRate) || 0,
+            hourlyCost: awTerms.hourlyRate ?? (Number(awUser?.hourlyRate) || 0),
             overtimeCost: Number(awUser?.overtimeHourlyRate) || 0,
             extraCost: Number(awUser?.extraCost) || 0,
             isSubcontractor: !!awUser?.subcontractorId
@@ -2550,7 +2555,7 @@ class DBService {
             hourlyRevenue: isReportInternal ? 0 : sellingPrice,
             cost: awFinancials.cost,
             overtimeCost: Number(awUser?.overtimeHourlyRate) || 0,
-            hourlyCost: Number(awUser?.hourlyRate) || 0,
+            hourlyCost: awTerms.hourlyRate ?? (Number(awUser?.hourlyRate) || 0),
             personnelCost: awFinancials.personnelCost,
             subcontractorCost: awFinancials.subcontractorCost,
             activityType: r.activityType || 'work',

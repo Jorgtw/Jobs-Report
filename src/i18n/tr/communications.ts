@@ -1,4 +1,10 @@
 export const communications = {
+  photoPrepareError: 'Geçersiz veya çok büyük fotoğraf. En fazla 15 MB JPEG, PNG veya WebP kullanın. Mesaj gönderilmedi.',
+  photoPdfError: 'Fotoğraflar alınamadı: PDF oluşturulmadı. Tekrar deneyin.',
+  photoLabel: 'Ekli fotoğraf',
+  photoAttach: 'Fotoğraf ekle (JPEG, PNG veya WebP)',
+  photoUploadPartial: 'Mesaj gönderildi, ancak tüm fotoğraflar yüklenmedi. Tekrar denemeden önce kontrol edin.',
+  photoSendError: 'Gönderilemedi. Bağlantıyı kontrol edin.',
   internalCommunications: "İç İletişim",
   internalCommunicationsDesc: "Şirket mesajlarını gerçek zamanlı gönderin ve alın",
   newCommunication: "Yeni İletişim",

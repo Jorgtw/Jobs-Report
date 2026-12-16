@@ -1,4 +1,6 @@
 export const reports = {
+  projectHourlyRate: 'Stawka godzinowa dla tego projektu',
+  projectHourlyRateDefault: 'Puste: stawka pracownika',
   compensationMethod: "Metoda wynagrodzenia",
   compensationHourly: "Godzinowo",
   compensationPerUnit: "Za jednostkę",

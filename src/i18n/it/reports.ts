@@ -1,4 +1,6 @@
 export const reports = {
+  projectHourlyRate: 'Tariffa oraria per questo progetto',
+  projectHourlyRateDefault: 'Vuoto: tariffa del lavoratore',
   compensationMethod: "Metodo compenso",
   compensationHourly: "A ore",
   compensationPerUnit: "A unità",
@@ -150,7 +152,8 @@ export const reports = {
   expenseCantiere: "Spesa Cantiere",
   expenseRimborso: "Rimborso Personale",
   expenseKm: "Trasferta (KM)",
-  kmDistance: "Distanza (KM)",
+  kmDistance: "Distanza (KM)"
+,
   hoursSummary: "Riepilogo Ore",
   ordinaryHours: "Ordinarie",
   extraHours: "Extra",

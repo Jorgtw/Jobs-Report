@@ -5,7 +5,7 @@ import { Plus, Pencil, Trash2, X, MapPin, Phone } from 'lucide-react';
 import { useTranslation } from '../contexts/LanguageContext';
 import { db } from '../services/dbService';
 import { authService } from '../services/authService';
-import { User, Project } from '../types';
+import { User, Project, ProjectChecklistItem, ProjectContact } from '../types';
 import { useProjects } from '../hooks/useProjects';
 import { useClients } from '../hooks/useClients';
 import { inputClasses, modalClasses, FullWidthField, canUserAccessProject } from '../App';
@@ -37,6 +37,8 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
     clientId: '',
     name: '',
     description: '',
+    checklist: [] as ProjectChecklistItem[],
+    additionalContacts: [] as ProjectContact[],
     address: '',
     notes: '',
     status: 'active' as 'active' | 'closed',
@@ -57,6 +59,8 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
       clientId: p.clientId,
       name: p.name,
       description: p.description,
+      checklist: p.checklist || [],
+      additionalContacts: p.additionalContacts || [],
       address: p.address || '',
       notes: p.notes || '',
       status: p.status,
@@ -112,6 +116,8 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
       clientId: isInternal ? internalClientId : '',
       name: '',
       description: '',
+      checklist: [],
+      additionalContacts: [],
       address: '',
       notes: '',
       status: 'active',
@@ -213,6 +219,17 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
                       <textarea rows={2} required value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} className={inputClasses} />
                     </FullWidthField>
                   </div>
+                  <div className="md:col-span-2 space-y-2">
+                    <label className="block text-sm font-bold text-slate-700">{t('projects.checklistTitle')}</label>
+                    {formData.checklist.map((item, index) => (
+                      <div key={item.id} className="flex items-center gap-2">
+                        <input type="checkbox" checked={item.done} aria-label={t('projects.checklistDone')} onChange={e => setFormData(prev => ({ ...prev, checklist: prev.checklist.map((v, i) => i === index ? { ...v, done: e.target.checked } : v) }))} />
+                        <input value={item.text} required aria-label={t('projects.checklistItem')} onChange={e => setFormData(prev => ({ ...prev, checklist: prev.checklist.map((v, i) => i === index ? { ...v, text: e.target.value } : v) }))} className={inputClasses} />
+                        <button type="button" aria-label={t('projects.checklistRemove')} onClick={() => setFormData(prev => ({ ...prev, checklist: prev.checklist.filter((_, i) => i !== index) }))} className="p-2 text-red-600"><Trash2 size={18} /></button>
+                      </div>
+                    ))}
+                    <button type="button" onClick={() => setFormData(prev => ({ ...prev, checklist: [...prev.checklist, { id: crypto.randomUUID(), text: '', done: false }] }))} className="text-blue-600 text-sm font-bold">+ {t('projects.checklistAdd')}</button>
+                  </div>
                   <FullWidthField label={t('projects.address')}>
                     <div className="flex items-center gap-2 min-w-0">
                       <input type="text" value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} className={`${inputClasses} min-w-0 w-full`} />
@@ -260,6 +277,16 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
                         )}
                       </div>
                     </FullWidthField>
+                  </div>
+                  <div className="md:col-span-2 space-y-2">
+                    <label className="block text-sm font-bold text-slate-700">{t('projects.additionalContacts')}</label>
+                    {formData.additionalContacts.map((contact, index) => <div key={contact.id} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                      <input required value={contact.name} placeholder={t('projects.contactName')} aria-label={t('projects.contactName')} className={inputClasses} onChange={e => setFormData(prev => ({ ...prev, additionalContacts: prev.additionalContacts.map((v, i) => i === index ? { ...v, name: e.target.value } : v) }))} />
+                      <input type="tel" value={contact.phone} placeholder={t('projects.phone')} aria-label={t('projects.phone')} className={inputClasses} onChange={e => setFormData(prev => ({ ...prev, additionalContacts: prev.additionalContacts.map((v, i) => i === index ? { ...v, phone: e.target.value } : v) }))} />
+                      <input type="email" value={contact.email} placeholder={t('projects.contactEmail')} aria-label={t('projects.contactEmail')} className={inputClasses} onChange={e => setFormData(prev => ({ ...prev, additionalContacts: prev.additionalContacts.map((v, i) => i === index ? { ...v, email: e.target.value } : v) }))} />
+                      <button type="button" className="text-red-600 text-sm" onClick={() => setFormData(prev => ({ ...prev, additionalContacts: prev.additionalContacts.filter((_, i) => i !== index) }))}>{t('projects.contactRemove')}</button>
+                    </div>)}
+                    <button type="button" className="text-blue-600 text-sm font-bold" onClick={() => setFormData(prev => ({ ...prev, additionalContacts: [...prev.additionalContacts, { id: crypto.randomUUID(), name: '', phone: '', email: '' }] }))}>+ {t('projects.contactAdd')}</button>
                   </div>
                   <div className="md:col-span-2">
                     <FullWidthField label={t('projects.internalNotes')}>
@@ -368,6 +395,14 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
                   </div>
                 </div>
 
+                {formData.additionalContacts.length > 0 && <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">{t('projects.additionalContacts')}</label>
+                  <ul className="space-y-2">{formData.additionalContacts.map(contact => <li key={contact.id} className="text-sm"><strong>{contact.name}</strong>{contact.phone && <> · <a href={`tel:${contact.phone}`}>{contact.phone}</a></>}{contact.email && <> · <a href={`mailto:${contact.email}`}>{contact.email}</a></>}</li>)}</ul>
+                </div>}
+                {formData.checklist.length > 0 && <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">{t('projects.checklistTitle')}</label>
+                  <ul className="space-y-2">{formData.checklist.map(item => <li key={item.id} className="flex gap-2 text-sm"><input type="checkbox" checked={item.done} disabled aria-label={t('projects.checklistDone')} /><span>{item.text}</span></li>)}</ul>
+                </div>}
                 <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">{t('projects.descriptionLabel')}</label>
                   <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap font-medium italic">

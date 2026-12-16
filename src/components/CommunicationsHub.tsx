@@ -22,6 +22,9 @@ import { InternalCommunication, CommType, User as AppUser, Project } from '../ty
 import { useTranslation, localeMap } from '../contexts/LanguageContext';
 import { supabase } from '../services/supabase';
 import jsPDF from 'jspdf';
+import { prepareCommunicationPhoto, uploadPreparedCommunicationPhoto, listCommunicationPhotoPaths, downloadCommunicationPhoto } from '../services/communicationPhotos';
+import { CommunicationPhotos } from './CommunicationPhotos';
+import { appendConversationMessages } from '../utils/conversationPdf';
 import { saveAndShareFile } from '../utils/fileDownloader';
 import 'jspdf-autotable';
 
@@ -143,6 +146,8 @@ const CommunicationsHub: React.FC<CommunicationsHubProps> = ({ currentUser }) =>
   const [searchTerm, setSearchTerm] = useState('');
   const [isNewMessageModalOpen, setIsNewMessageModalOpen] = useState(false);
   const [replyText, setReplyText] = useState('');
+  const [replyPhoto, setReplyPhoto] = useState<File | null>(null);
+  const [newPhoto, setNewPhoto] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
   const [mobileView, setMobileView] = useState<'list' | 'detail'>('list');
   const [isMobile, setIsMobile] = useState(false);
@@ -330,11 +335,16 @@ const CommunicationsHub: React.FC<CommunicationsHubProps> = ({ currentUser }) =>
     if (!replyText.trim() || !selectedThread) return;
     setSending(true);
     try {
+      let preparedPhoto: Blob | null = null;
+      if (replyPhoto) {
+        try { preparedPhoto = await prepareCommunicationPhoto(replyPhoto); }
+        catch { alert(t('communications.photoPrepareError')); return; }
+      }
       const targetId = selectedThread.senderId === currentUser.id 
         ? selectedThread.targetId 
         : selectedThread.senderId;
 
-      await db.sendCommunication({
+      const ids = await db.sendCommunication({
         content: replyText,
         parentId: selectedThread.id,
         targetType: selectedThread.targetType,
@@ -343,9 +353,18 @@ const CommunicationsHub: React.FC<CommunicationsHubProps> = ({ currentUser }) =>
         type: selectedThread.type
       });
       setReplyText('');
+      setReplyPhoto(null);
+      if (replyPhoto) {
+        try {
+          if (!currentUser.companyId) throw new Error('Missing company');
+          if (ids.length !== 1) throw new Error('Missing message id');
+          await uploadPreparedCommunicationPhoto(currentUser.companyId, ids[0], preparedPhoto!);
+        } catch { alert(t('communications.photoUploadPartial')); }
+      }
       fetchThread(selectedThread.id);
     } catch (err) {
       console.error('Error sending reply:', err);
+      alert(t('communications.photoSendError'));
     } finally {
       setSending(false);
     }
@@ -355,7 +374,12 @@ const CommunicationsHub: React.FC<CommunicationsHubProps> = ({ currentUser }) =>
     if (!newMsg.content.trim()) return;
     setSending(true);
     try {
-      await db.sendCommunication({
+      let preparedPhoto: Blob | null = null;
+      if (newPhoto) {
+        try { preparedPhoto = await prepareCommunicationPhoto(newPhoto); }
+        catch { alert(t('communications.photoPrepareError')); return; }
+      }
+      const ids = await db.sendCommunication({
         content: newMsg.content,
         type: newMsg.type,
         targetType: newMsg.targetType,
@@ -363,10 +387,19 @@ const CommunicationsHub: React.FC<CommunicationsHubProps> = ({ currentUser }) =>
         projectId: newMsg.projectId
       });
       setIsNewMessageModalOpen(false);
+      setNewPhoto(null);
+      if (newPhoto) {
+        try {
+          if (!currentUser.companyId) throw new Error('Missing company');
+          if (ids.length === 0) throw new Error('Missing message id');
+          for (const id of ids) await uploadPreparedCommunicationPhoto(currentUser.companyId, id, preparedPhoto!);
+        } catch { alert(t('communications.photoUploadPartial')); }
+      }
       setNewMsg({ content: '', type: 'note', targetType: 'all', targetIds: [], projectId: '' });
       fetchMainData();
     } catch (err) {
       console.error('Error creating communication:', err);
+      alert(t('communications.photoSendError'));
     } finally {
       setSending(false);
     }
@@ -438,7 +471,6 @@ const CommunicationsHub: React.FC<CommunicationsHubProps> = ({ currentUser }) =>
   const exportPDF = async () => {
     if (!selectedThread) return;
     const doc = new jsPDF();
-    const pageWidth = doc.internal.pageSize.getWidth();
 
     doc.setFontSize(20);
     doc.text(t('communications.internalCommunication'), 14, 22);
@@ -479,28 +511,25 @@ const CommunicationsHub: React.FC<CommunicationsHubProps> = ({ currentUser }) =>
     doc.setTextColor(0);
     doc.text(t('communications.thread'), 14, (doc as any).lastAutoTable.finalY + 15);
 
-    let startY = (doc as any).lastAutoTable.finalY + 20;
-
-    threadMessages.forEach((msg) => {
-      const dateStr = formatDate(msg.createdAt, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-      const header = `${msg.senderName} - ${dateStr}`;
-      
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'bold');
-      doc.text(header, 14, startY);
-      
-      startY += 5;
-      doc.setFont('helvetica', 'normal');
-      const lines = doc.splitTextToSize(msg.content, pageWidth - 28);
-      doc.text(lines, 14, startY);
-      
-      startY += (lines.length * 5) + 10;
-      
-      if (startY > 270) {
-        doc.addPage();
-        startY = 20;
+    const pdfMessages: Array<{ header: string; content: string; photos: Uint8Array[] }> = [];
+    try {
+      if (!currentUser.companyId) throw new Error('Missing company');
+      for (const msg of threadMessages) {
+        const paths = await listCommunicationPhotoPaths(currentUser.companyId, msg.id);
+        const photos: Uint8Array[] = [];
+        for (const path of paths) photos.push(new Uint8Array(await (await downloadCommunicationPhoto(path)).arrayBuffer()));
+        pdfMessages.push({
+          header: `${msg.senderName} - ${formatDate(msg.createdAt, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
+          content: msg.content,
+          photos
+        });
       }
-    });
+      appendConversationMessages(doc, pdfMessages, (doc as any).lastAutoTable.finalY + 20);
+    } catch (error) {
+      console.error('Error exporting conversation photos:', error);
+      alert(t('communications.photoPdfError'));
+      return;
+    }
 
     const pdfFileName = `Comunicazione_${selectedThread.id.substring(0,8)}.pdf`;
     const pdfBlob = doc.output('blob');
@@ -785,6 +814,7 @@ const CommunicationsHub: React.FC<CommunicationsHubProps> = ({ currentUser }) =>
                           {!isMe && <p className="text-[10px] font-black text-slate-400 mb-1.5 ml-2 uppercase tracking-widest">{msg.senderName}</p>}
                           <div className={`px-5 py-4 rounded-3xl text-sm leading-relaxed ${isMe ? 'bg-[#EBF3FC] text-[#1a3a5c] rounded-tr-none' : 'bg-[#f5f4f0] text-[#2c2c2a] rounded-tl-none font-medium'}`}>
                             {msg.content}
+                            {currentUser.companyId && <CommunicationPhotos companyId={currentUser.companyId} messageId={msg.id} label={t('communications.photoLabel')} />}
                           </div>
                           <div className={`flex items-center gap-3 mt-1.5 text-[9px] font-bold text-slate-300 uppercase tracking-widest ${isMe ? 'justify-end mr-3' : 'justify-start ml-3'}`}>
                              <span>{formatDate(msg.createdAt, { hour: '2-digit', minute: '2-digit' })}</span>
@@ -849,6 +879,7 @@ const CommunicationsHub: React.FC<CommunicationsHubProps> = ({ currentUser }) =>
                       }
                     }}
                   />
+                  <label className="text-xs text-blue-700 cursor-pointer">{t('communications.photoAttach')}<input type="file" accept="image/jpeg,image/png,image/webp" className="block max-w-[130px] text-xs" disabled={sending} onChange={e => setReplyPhoto(e.target.files?.[0] || null)} /></label>
                   <button 
                     disabled={!replyText.trim() || sending}
                     onClick={handleSendReply}
@@ -960,6 +991,7 @@ const CommunicationsHub: React.FC<CommunicationsHubProps> = ({ currentUser }) =>
                 />
               </div>
 
+              <label className="block text-xs font-bold text-gray-500">{t('communications.photoAttach')}<input type="file" accept="image/jpeg,image/png,image/webp" className="block mt-2 text-sm" disabled={sending} onChange={e => setNewPhoto(e.target.files?.[0] || null)} /></label>
               <button 
                 disabled={sending || (newMsg.targetType === 'user' && newMsg.targetIds.length === 0) || !newMsg.content.trim()}
                 onClick={handleCreateNew}

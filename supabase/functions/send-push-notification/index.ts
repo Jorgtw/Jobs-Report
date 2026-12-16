@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4"
 
+import { selectRecipientIds } from "./recipients.ts";
+
 const FETCH_RETRY_COUNT = 2;
 
 /**
@@ -81,7 +83,21 @@ serve(async (req) => {
       return new Response(JSON.stringify({ message: 'Nessun destinatario attivo trovato' }), { headers: { "Content-Type": "application/json" } });
     }
 
-    const recipientIds = workerMap.map(w => w.id).filter(id => id !== sender_id);
+    let projectWorkerIds: string[] | undefined;
+    if (target_type === 'project') {
+      const { data: project, error: projectErr } = await supabase
+        .from('projects')
+        .select('assigned_worker_ids')
+        .eq('company_id', company_id)
+        .eq('id', target_id)
+        .maybeSingle();
+      if (projectErr) throw projectErr;
+      projectWorkerIds = project?.assigned_worker_ids || [];
+    }
+
+    const recipientIds = selectRecipientIds(
+      workerMap.map(w => w.id), sender_id, target_type, target_id, projectWorkerIds
+    );
     if (recipientIds.length === 0) {
       return new Response(JSON.stringify({ message: 'Nessun destinatario attivo oltre al mittente' }), { headers: { "Content-Type": "application/json" } });
     }

@@ -1,4 +1,6 @@
 export const reports = {
+  projectHourlyRate: 'Timeløn for dette projekt',
+  projectHourlyRateDefault: 'Tom: medarbejderens normale sats',
   compensationMethod: "Aflønningsmetode",
   compensationHourly: "Pr. time",
   compensationPerUnit: "Pr. enhed",

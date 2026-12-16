@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { photoDimensions, PHOTO_MAX_EDGE } from '../src/utils/communicationPhoto';
+assert.deepEqual(photoDimensions(4000, 2000), {width:1600,height:800});
+assert.deepEqual(photoDimensions(600, 900), {width:600,height:900});
+assert.deepEqual(photoDimensions(300, 6000), {width:80,height:PHOTO_MAX_EDGE});
+assert.deepEqual(photoDimensions(1, 99999), {width:1,height:1600});
+assert.throws(() => photoDimensions(0, 2));
+assert.throws(() => photoDimensions(NaN, 2));
+assert.throws(() => photoDimensions(2, 2, 0));
+console.log('PASS photo dimensions: landscape, portrait, small images and invalid inputs');

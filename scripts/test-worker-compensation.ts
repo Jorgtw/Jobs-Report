@@ -49,6 +49,14 @@ assert.equal(summaries.find((r: any) => r.id === 'first_main').cost, 225);
 assert.equal(summaries.find((r: any) => r.id === 'first_aw_0').cost, 900);
 assert.equal(summaries.find((r: any) => r.id === 'later_main').cost, 0);
 assert.equal(summaries.find((r: any) => r.id === 'later_aw_0').cost, 31.25);
+// Project hourly rates apply to earlier reports and additional workers, including zero.
+const projectBefore = db.getProjects;
+db.getProjects = async () => [{ id:'p', name:'Project', clientId:'c', sellingPrice:40, workerCompensations: { hourly:{method:'HOURLY',hourlyRate:50}, unit:{method:'HOURLY',hourlyRate:0}, fixed } }];
+const retroactive = await db.getSummary();
+assert.equal(retroactive.find((r:any) => r.id === 'first_main').cost, 465); // 8 ordinary * 50 + 2 overtime * 30 + extra 5
+assert.equal(retroactive.find((r:any) => r.id === 'later_aw_0').cost, 5); // zero is a valid project rate; extra cost remains
+assert.equal(retroactive.find((r:any) => r.id === 'first_main').hourlyCost, 50);
+db.getProjects = projectBefore;
 const filtered = await db.getSummary('2026-02-01');
 assert.equal(filtered.reduce((sum: number,r: any) => sum + r.cost,0),31.25);
 reports.reverse(); assert.deepEqual(await db.getSummary(),summaries);

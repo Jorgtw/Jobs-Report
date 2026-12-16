@@ -1,4 +1,10 @@
 export const communications = {
+  photoPrepareError: 'Invalid or oversized photo. Use JPEG, PNG or WebP up to 15 MB. The message was not sent.',
+  photoPdfError: 'Could not retrieve photos: PDF not created. Try again.',
+  photoLabel: 'Attached photo',
+  photoAttach: 'Attach a photo (JPEG, PNG or WebP)',
+  photoUploadPartial: 'Message sent, but not all photos were uploaded. Check before retrying.',
+  photoSendError: 'Sending failed. Check your connection.',
   internalCommunications: "Internal Communications",
   internalCommunicationsDesc: "Send and receive company messages in real time",
   newCommunication: "New Communication",

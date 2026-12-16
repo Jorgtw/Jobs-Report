@@ -76,9 +76,23 @@ export interface Client {
 export type CompensationMethod = 'HOURLY' | 'PER_UNIT' | 'FIXED_PROJECT';
 export interface WorkerCompensation {
   method: CompensationMethod;
+  hourlyRate?: number;
   unitRate?: number;
   unitName?: string;
   fixedAmount?: number;
+}
+
+export interface ProjectChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface ProjectContact {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
 }
 
 export interface Project {
@@ -86,6 +100,8 @@ export interface Project {
   clientId: string;
   name: string;
   description: string;
+  checklist?: ProjectChecklistItem[];
+  additionalContacts?: ProjectContact[];
   address?: string;
   notes?: string;
   status: 'active' | 'closed';

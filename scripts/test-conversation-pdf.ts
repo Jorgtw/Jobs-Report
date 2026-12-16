@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import { jsPDF } from 'jspdf';
+import { appendConversationMessages } from '../src/utils/conversationPdf';
+const doc = new jsPDF();
+const longText = Array.from({length: 400}, (_, i) => `Testo del messaggio ${i}`).join(' ');
+appendConversationMessages(doc, [{header:'Operatore - 01/01/2026', content:longText}], 280);
+assert.ok(doc.getNumberOfPages() > 1, 'long messages must continue onto another page');
+const output = doc.output();
+assert.ok(output.includes('Testo del messaggio 0'));
+assert.ok(output.includes('Testo del messaggio 399'));
+console.log('PASS conversation PDF: long text split across pages and first/last parts retained');
+import { readFileSync } from 'node:fs';
+const docWithPhoto = new jsPDF();
+const jpeg = new Uint8Array(readFileSync('scripts/fixtures/pdf-test-image.jpg'));
+appendConversationMessages(docWithPhoto, [{header:'Foto', content:'Allegato', photos:[jpeg]}], 270);
+assert.ok(docWithPhoto.getNumberOfPages() > 1, 'photo must move to a new page if it does not fit');
+assert.ok(docWithPhoto.output().includes('/Subtype /Image'), 'PDF must contain an image object');
+console.log('PASS conversation PDF: JPEG embedded on a new page');

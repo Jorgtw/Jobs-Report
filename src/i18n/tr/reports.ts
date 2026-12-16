@@ -1,4 +1,6 @@
 export const reports = {
+  projectHourlyRate: 'Bu proje için saatlik ücret',
+  projectHourlyRateDefault: 'Boş: çalışanın varsayılan ücreti',
   compensationMethod: "Ücret yöntemi",
   compensationHourly: "Saatlik",
   compensationPerUnit: "Birim başına",

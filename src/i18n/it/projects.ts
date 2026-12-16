@@ -1,5 +1,15 @@
 // src/i18n/it/projects.ts
 export const projects = {
+  additionalContacts: 'Altri contatti',
+  contactName: 'Nome',
+  contactEmail: 'Email',
+  contactAdd: 'Aggiungi contatto',
+  contactRemove: 'Rimuovi contatto',
+  checklistTitle: 'Checklist attività',
+  checklistItem: 'Attività',
+  checklistDone: 'Completata',
+  checklistAdd: 'Aggiungi attività',
+  checklistRemove: 'Rimuovi attività',
   // --- PROGETTI ---
   listTitle: 'Progetti',
   activeProjects: 'Progetti Attivi',

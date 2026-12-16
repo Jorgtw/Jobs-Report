@@ -1,5 +1,11 @@
 // src/i18n/it/communications.ts
 export const communications = {
+  photoPrepareError: 'Foto non valida o troppo grande. Usa un JPEG, PNG o WebP fino a 15 MB. Il messaggio non è stato inviato.',
+  photoPdfError: 'Impossibile recuperare le foto: PDF non creato. Riprova.',
+  photoLabel: 'Fotografia allegata',
+  photoAttach: 'Allega una foto (JPEG, PNG o WebP)',
+  photoUploadPartial: 'Messaggio inviato, ma non tutte le foto sono state caricate. Verifica prima di riprovare.',
+  photoSendError: 'Invio non riuscito. Controlla la connessione.',
   // Menu & Dashboard
   internalCommunications: 'Comunicazioni Interne',
   internalCommunicationsDesc: 'Invia e ricevi messaggi aziendali in tempo reale',
