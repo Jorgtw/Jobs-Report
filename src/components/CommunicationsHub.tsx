@@ -142,6 +142,7 @@ const CommunicationsHub: React.FC<CommunicationsHubProps> = ({ currentUser }) =>
   });
   const [selectedThread, setSelectedThread] = useState<InternalCommunication | null>(null);
   const [threadMessages, setThreadMessages] = useState<InternalCommunication[]>([]);
+  const [photoRevision, setPhotoRevision] = useState(0);
   const [threadLoading, setThreadLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [isNewMessageModalOpen, setIsNewMessageModalOpen] = useState(false);
@@ -323,6 +324,7 @@ const CommunicationsHub: React.FC<CommunicationsHubProps> = ({ currentUser }) =>
     try {
       const messages = await db.getThread(rootId);
       setThreadMessages(messages);
+      setPhotoRevision(value => value + 1);
       db.markThreadAsRead(rootId).catch(console.error);
     } catch (err) {
       console.error('Error fetching thread:', err);
@@ -814,7 +816,7 @@ const CommunicationsHub: React.FC<CommunicationsHubProps> = ({ currentUser }) =>
                           {!isMe && <p className="text-[10px] font-black text-slate-400 mb-1.5 ml-2 uppercase tracking-widest">{msg.senderName}</p>}
                           <div className={`px-5 py-4 rounded-3xl text-sm leading-relaxed ${isMe ? 'bg-[#EBF3FC] text-[#1a3a5c] rounded-tr-none' : 'bg-[#f5f4f0] text-[#2c2c2a] rounded-tl-none font-medium'}`}>
                             {msg.content}
-                            {currentUser.companyId && <CommunicationPhotos companyId={currentUser.companyId} messageId={msg.id} label={t('communications.photoLabel')} />}
+                            {currentUser.companyId && <CommunicationPhotos companyId={currentUser.companyId} messageId={msg.id} label={t('communications.photoLabel')} revision={photoRevision} />}
                           </div>
                           <div className={`flex items-center gap-3 mt-1.5 text-[9px] font-bold text-slate-300 uppercase tracking-widest ${isMe ? 'justify-end mr-3' : 'justify-start ml-3'}`}>
                              <span>{formatDate(msg.createdAt, { hour: '2-digit', minute: '2-digit' })}</span>
