@@ -555,7 +555,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
           workerName: user.name,
           completedQuantity: getWorkerCompensation(projects.find(p => p.id === r.projectId), user.id).method === 'PER_UNIT' ? (r.userId === user.id ? r.completedQuantity : r.additionalWorkers?.find(w => w.userId === user.id)?.completedQuantity) ?? 0 : undefined,
           unitName: getWorkerCompensation(projects.find(p => p.id === r.projectId), user.id).unitName,
-          description: r.description || '',
+          description: reportWorkText(r.description || '', r.completedActivities, r.notes),
           hours: pours,
           hourlyCost: 0, cost: 0, expenses: 0, hourlyRevenue: 0, revenue: 0,
           paid: null
@@ -582,7 +582,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
           workerName: user.name,
           completedQuantity: getWorkerCompensation(projects.find(p => p.id === r.projectId), user.id).method === 'PER_UNIT' ? (r.userId === user.id ? r.completedQuantity : r.additionalWorkers?.find(w => w.userId === user.id)?.completedQuantity) ?? 0 : undefined,
           unitName: getWorkerCompensation(projects.find(p => p.id === r.projectId), user.id).unitName,
-          description: r.description || '',
+          description: reportWorkText(r.description || '', r.completedActivities, r.notes),
           hours: pours,
           hourlyCost: 0, cost: 0, expenses: 0, hourlyRevenue: 0, revenue: 0,
           paid: null
