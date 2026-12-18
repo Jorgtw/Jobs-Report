@@ -838,11 +838,19 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                   </div>
                 </FullWidthField>
                 <FullWidthField label={t('reports.headerProject')}>
-                  <select required value={formData.projectId} onChange={e => { const newProjectId = e.target.value; const proj = projects.find(p => p.id === newProjectId); setFormData({ ...formData, projectId: newProjectId, completedQuantity: undefined, additionalWorkers: formData.additionalWorkers.map(w => ({ ...w, completedQuantity: undefined })), description: (formData.description === '' && proj?.description) ? proj.description : formData.description }); }} className={inputClasses}>
+                  <select required value={formData.projectId} onChange={e => { const newProjectId = e.target.value; setFormData({ ...formData, projectId: newProjectId, completedQuantity: undefined, additionalWorkers: formData.additionalWorkers.map(w => ({ ...w, completedQuantity: undefined })) }); }} className={inputClasses}>
                     <option value="">{t('common.select')}</option>
                     {projects.filter(p => { if (editingId && p.id === reports.find(r => r.id === editingId)?.projectId) return true; if (!editingId && p.status !== 'active') return false; if (formData.activityType !== 'work') return p.isInternal; if (p.isInternal) return false; if (authService.canAccessAdmin(user)) return true; return canUserAccessProject(p, user.id); }).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                 </FullWidthField>
+                {formData.activityType === 'work' && selectedProject?.checklist && selectedProject.checklist.length > 0 && (
+                  <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-sm font-bold text-slate-700">{t('projects.checklistTitle')}</p>
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
+                      {selectedProject.checklist.map(item => <li key={item.id}>{item.text}</li>)}
+                    </ul>
+                  </div>
+                )}
                 {user.role === 'admin' && (
                   <FullWidthField label={t('reports.worker')}><select required value={formData.userId} onChange={e => setFormData({ ...formData, completedQuantity: undefined, userId: e.target.value })} className={inputClasses}><option value="">{t('common.select')}</option>{personnel.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></FullWidthField>
                 )}
