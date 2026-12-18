@@ -120,3 +120,7 @@ I test automatici locali di conservazione con data simulata includono il confine
 L'amministrazione parte dalla richiesta, seleziona o crea cliente, progetto e personale, definisce attività previste e tariffe. Sul campo il personale sceglie il progetto, consulta le attività previste, descrive il lavoro effettivo e inserisce ore e spese. L'amministrazione verifica e gestisce i successivi stati di fatturazione.
 
 La schermata di compilazione mostra la checklist del progetto in sola lettura e non copia più automaticamente la descrizione prevista nel lavoro svolto. La selezione persistente delle attività svolte non è ancora implementata. Verificato TypeScript con `npx tsc --noEmit`; restano il test visivo e quello integrato. Nessuna modifica alla produzione o pubblicazione.
+
+## Attività svolte nei rapportini - 18 dicembre 2026
+
+Preparata nel ramo la selezione di attività con istantanee id/testo, separate dalla descrizione. La migrazione `scripts/migrations/DRAFT_report_completed_activities.sql` è una bozza derivata dal repository, non applicata; verificare la funzione effettiva e lo schema prima dell'uso. Testata in PostgreSQL isolato con 28 controlli, inclusi salvataggio, conservazione in aggiornamento e rollback per dati non validi. TypeScript e test della selezione passati. Mancano collaudo UI, test integrato, permessi effettivi e aggiornamento export. Non pubblicare prima della migrazione verificata.
