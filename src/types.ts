@@ -119,10 +119,10 @@ export interface Project {
 
 export interface Expense {
   id: string;
-  type: 'CANTIERE' | 'RIMBORSO' | 'KM' | string; // Lascio 'string' finché la UI non è strict
+  type: 'CANTIERE' | 'RIMBORSO' | 'KM' | string; // Lascio 'string' finch� la UI non � strict
   amount: number;
   description: string;
-  notes?: string; // Manteniamo provvisoriamente per retrocompatibilità UI
+  notes?: string; // Manteniamo provvisoriamente per retrocompatibilit� UI
   km?: number | null;
   workerId?: string | null;
   createdBy?: string;
@@ -165,6 +165,7 @@ export interface WorkReport {
   teamTotalHours?: number;
   description: string;
   notes: string;
+  completedActivities?: { id: string; text: string }[];
   expenses: Expense[];
   additionalWorkers: AdditionalWorker[];
   activityType?: 'work' | 'sickness' | 'holiday' | 'internal';
