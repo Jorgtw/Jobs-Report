@@ -187,7 +187,7 @@ class DBService {
     return data.map(s => this.mapSupabaseSubcontractor(s));
   }
 
-  // getWorkerById removed — use getUserById instead
+  // getWorkerById removed - use getUserById instead
 
   async addUser(worker: any) {
     await this.enforceActionPolicy('write_domain_data');
@@ -350,7 +350,7 @@ class DBService {
     const isSA = this.isSuperAdminRole;
     const compId = this.currentCompanyId;
 
-    // Opzione A (Siloed): La tabella `workers` è la fonte di verità operativa.
+    // Opzione A (Siloed): La tabella `workers` � la fonte di verit� operativa.
     // Ogni record appartiene a una sola azienda via `company_id`.
     if (compId) {
       const { data, error } = await supabase
@@ -502,7 +502,7 @@ class DBService {
       sendEmail = true
     } = data;
 
-    // STEP 0 — PRECHECK (SEC-1 FIX: Use separate .eq() calls to prevent SQL injection)
+    // STEP 0 - PRECHECK (SEC-1 FIX: Use separate .eq() calls to prevent SQL injection)
     const { data: existingByName, error: compCheckErr } = await supabase
       .from('companies')
       .select('id')
@@ -522,7 +522,7 @@ class DBService {
     }
 
     if (existingByName || existingByVat) {
-      throw new Error(`Esiste già un'azienda con questo nome o Partita IVA.`);
+      throw new Error(`Esiste gi� un'azienda con questo nome o Partita IVA.`);
     }
 
     const { data: existingUser, error: checkErr } = await supabase
@@ -533,10 +533,10 @@ class DBService {
 
     if (checkErr) throw checkErr;
     if (existingUser) {
-      throw new Error(`L'username '${username}' è già in uso. Scegline un altro.`);
+      throw new Error(`L'username '${username}' � gi� in uso. Scegline un altro.`);
     }
 
-    // STEP 1 — CREATE COMPANY (PENDING)
+    // STEP 1 - CREATE COMPANY (PENDING)
     const { data: companyData, error: companyError } = await supabase
       .from('companies')
       .insert([{
@@ -555,7 +555,7 @@ class DBService {
       if (companyError.code === '23505') {
         const errMsg = companyError.message || '';
         if (errMsg.includes('vat_number') || errMsg.includes('companies_vat_number_key')) {
-          throw new Error('La Partita IVA risulta già registrata.');
+          throw new Error('La Partita IVA risulta gi� registrata.');
         }
       }
       throw companyError;
@@ -565,7 +565,7 @@ class DBService {
     try {
       // STAB-6 FIX: Removed no-op update({}) call
 
-      // STEP 2 — AUTH + WORKER (IDEMPOTENTE)
+      // STEP 2 - AUTH + WORKER (IDEMPOTENTE)
       const token = await this.getAuthToken();
       const response = await fetch(getApiUrl('/api/admin-auth-update'), {
         method: 'POST',
@@ -594,7 +594,7 @@ class DBService {
 
       // STAB-6 FIX: Removed no-op update({}) call
 
-      // STEP 3 — DEFAULT DATA (CLIENT + PROJECT)
+      // STEP 3 - DEFAULT DATA (CLIENT + PROJECT)
       const internalClientName = `${companyName} - Uso Interno`;
       const { data: clientData, error: clientError } = await supabase
         .from('clients')
@@ -628,7 +628,7 @@ class DBService {
 
       // STAB-6 FIX: Removed no-op update({}) call
 
-      // STEP 4 — FINALIZE (ACTIVE)
+      // STEP 4 - FINALIZE (ACTIVE)
       await supabase.from('companies').update({
         status: 'active'
       }).eq('id', newCompanyId);
@@ -658,7 +658,7 @@ class DBService {
       }
 
       if (err?.message?.includes('23505') || err?.message?.includes('Username')) {
-        throw new Error('Questo username è già in uso.');
+        throw new Error('Questo username � gi� in uso.');
       }
       throw err;
     } finally {
@@ -681,7 +681,7 @@ class DBService {
     let compCheckData: any = null;
 
     if (this.setupLocks.has(companyId)) {
-      throw new Error('Operazione di setup già in corso per questa azienda. Attendi il completamento.');
+      throw new Error('Operazione di setup gi� in corso per questa azienda. Attendi il completamento.');
     }
     this.setupLocks.add(companyId);
 
@@ -704,12 +704,12 @@ class DBService {
     };
 
     if (!canPerformAction(compCheckData, 'retry_setup')) {
-       throw new Error('Impossibile eseguire il retry: la ditta non è in uno stato idoneo o è già ACTIVE nel sistema.');
+       throw new Error('Impossibile eseguire il retry: la ditta non � in uno stato idoneo o � gi� ACTIVE nel sistema.');
     }
 
 
       // We assume step 1 (Company creation) is done since we have the ID.
-      // STEP 2 — AUTH + WORKER (IDEMPOTENTE)
+      // STEP 2 - AUTH + WORKER (IDEMPOTENTE)
       const token = await this.getAuthToken();
       const response = await fetch(getApiUrl('/api/admin-auth-update'), {
         method: 'POST',
@@ -738,7 +738,7 @@ class DBService {
 
       await supabase.from('companies').update({}).eq('id', companyId);
 
-      // STEP 3 — DEFAULT DATA (CLIENT + PROJECT)
+      // STEP 3 - DEFAULT DATA (CLIENT + PROJECT)
       const internalClientName = `${companyName} - Uso Interno`;
       const { data: clientData, error: clientError } = await supabase
         .from('clients')
@@ -772,7 +772,7 @@ class DBService {
 
       await supabase.from('companies').update({}).eq('id', companyId);
 
-      // STEP 4 — FINALIZE (ACTIVE)
+      // STEP 4 - FINALIZE (ACTIVE)
       await supabase.from('companies').update({
         status: 'active'
       }).eq('id', companyId);
@@ -1090,7 +1090,7 @@ class DBService {
         .maybeSingle();
 
       if (checkErr) throw checkErr;
-      if (existingUser) throw new Error(`L'username '${username}' è già in uso.`);
+      if (existingUser) throw new Error(`L'username '${username}' � gi� in uso.`);
     }
 
     const { error: cError } = await supabase.from('companies').update({ name: companyName }).eq('id', companyId);
@@ -1376,8 +1376,8 @@ class DBService {
       role: w.role,
       status: w.status,
       username: typeof w.username === 'string' ? w.username.trim().toLowerCase() : w.username,
-      // SSOT per Offline Workers: Senza auth_id, user_companies non può mapparli.
-      // company_id in workers è l'unico legame rimasto per il personale non registrato.
+      // SSOT per Offline Workers: Senza auth_id, user_companies non pu� mapparli.
+      // company_id in workers � l'unico legame rimasto per il personale non registrato.
       company_id: w.companyId || this.currentCompanyId,
       subcontractor_id: w.subcontractorId,
       hourly_rate: w.hourlyRate,
@@ -1441,7 +1441,7 @@ class DBService {
       throw new Error(`Azione non consentita: impossibile verificare lo stato dell'azienda.`);
     }
     if (!canPerformAction(comp, action)) {
-       throw new Error(`Azione non consentita: l'azienda non è in uno stato idoneo per l'operazione (${action}).`);
+       throw new Error(`Azione non consentita: l'azienda non � in uno stato idoneo per l'operazione (${action}).`);
     }
   }
 
@@ -1864,7 +1864,7 @@ class DBService {
     metadata?: any;
   }) {
     const content = data.content?.trim();
-    if (!content) throw new Error('Il messaggio non può essere vuoto.');
+    if (!content) throw new Error('Il messaggio non pu� essere vuoto.');
 
     const compId = this.requireCompanyId();
     const userId = this.requireUserId();
@@ -2062,7 +2062,7 @@ class DBService {
           type: e.type || '',
           amount: Number(e.amount) || 0,
           description: e.description || '',
-          notes: e.description || '', // per retrocompatibilità UI finché non l'aggiorniamo
+          notes: e.description || '', // per retrocompatibilit� UI finch� non l'aggiorniamo
           km: e.km !== null ? Number(e.km) : undefined,
           workerId: e.worker_id,
           createdBy: e.created_by,
@@ -2077,7 +2077,7 @@ class DBService {
     const fHours = Number(r.festive_hours) || 0;
     const nHours = Number(r.night_hours) || 0;
 
-    // total_hours è la source of truth dal DB (inserito manualmente o calcolato)
+    // total_hours � la source of truth dal DB (inserito manualmente o calcolato)
     const computedTotal = Number(r.total_hours) || 0;
 
     // Le ordinarie sono sempre ricavate per sottrazione per garantire la congruenza matematica
@@ -2099,6 +2099,7 @@ class DBService {
       completedQuantity: r.completed_quantity == null ? undefined : Number(r.completed_quantity),
       manualTotalHours: r.manual_total_hours != null ? Number(r.manual_total_hours) : undefined,
       description: r.description || '',
+      completedActivities: Array.isArray(r.completed_activities) ? r.completed_activities.filter((item: any) => item && typeof item.id === 'string' && typeof item.text === 'string') : [],
       notes: r.travel_notes || r.Notes || '',
       travelNotes: r.travel_notes || '',
       expenses: expensesList,
@@ -2107,7 +2108,7 @@ class DBService {
         const awFHours = Number(aw.festive_hours) || 0;
         const awNHours = Number(aw.night_hours) || 0;
 
-        // aw.hours è la source of truth dal DB per le ore totali del worker
+        // aw.hours � la source of truth dal DB per le ore totali del worker
         const awTotal = Number(aw.hours) || 0;
 
         const awOrdinary = Math.max(0, awTotal - awExHours - awFHours - awNHours);
@@ -2183,6 +2184,7 @@ class DBService {
       completed_quantity: reportData.completedQuantity ?? null,
       manual_total_hours: reportData.manualTotalHours !== undefined ? reportData.manualTotalHours : null,
       description: reportData.description,
+      ...(reportData.completedActivities !== undefined ? { completed_activities: reportData.completedActivities } : {}),
       "Notes": reportData.notes,
       travel_notes: reportData.travelNotes || reportData.notes || null,
       activity_type: reportData.activityType || 'work',
@@ -2209,7 +2211,7 @@ class DBService {
         company_id: this.requireCompanyId(),
         rapportino_id: createdReportId,
         worker_id: e.type === 'CANTIERE' ? null : (e.workerId || reportData.userId),
-        created_by: reportData.userId, // Audit tracciabilità
+        created_by: reportData.userId, // Audit tracciabilit�
         type: e.type && ['CANTIERE', 'RIMBORSO', 'KM'].includes(e.type.toUpperCase()) ? e.type.toUpperCase() : 'CANTIERE',
         description: e.description || e.notes || '',
         amount: Number(e.amount) || 0,
