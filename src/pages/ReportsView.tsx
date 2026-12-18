@@ -1,5 +1,5 @@
 import { getWorkerCompensation } from '../services/workerCompensation';
-import { toggleReportActivity, type ReportActivity } from '../utils/reportActivities';
+import { reportWorkText, toggleReportActivity, type ReportActivity } from '../utils/reportActivities';
 import { CompletedQuantityField } from '../components/CompletedQuantityField';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -509,7 +509,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
           unitName: terms.unitName,
           clientName: client?.name || '---',
           projectName: proj?.name || '---',
-          description: r.description || '',
+          description: reportWorkText(r.description || '', r.completedActivities, r.notes),
           ordinaryHours: Math.round(ordinaryHours * 100) / 100,
           overtimeHours: Math.round(overtimeHours * 100) / 100,
           festiveHours: Math.round(festiveHours * 100) / 100,
