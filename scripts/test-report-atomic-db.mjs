@@ -9,7 +9,7 @@ try {
 await pg.exec(`CREATE ROLE authenticated; CREATE ROLE anon; CREATE SCHEMA auth;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('test.uid',true),'')::uuid $$;
 CREATE TABLE projects(id uuid PRIMARY KEY,company_id uuid);
-CREATE TABLE workers(id uuid PRIMARY KEY,company_id uuid);
+CREATE TABLE workers(id uuid PRIMARY KEY,company_id uuid,auth_id uuid);
 CREATE TABLE subcontractors(id uuid PRIMARY KEY,company_id uuid);
 CREATE TABLE reports(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,project_id uuid,created_by uuid,date date,start_time time,end_time time,break_hours numeric,total_hours numeric,completed_quantity numeric,manual_total_hours numeric,description text,"Notes" text,travel_notes text,activity_type text,ordinary_hours numeric,overtime_hours numeric,festive_hours numeric,night_hours numeric,invoice_status text,created_at timestamptz DEFAULT now(),schedule_id uuid,schedule_date date);
 CREATE TABLE rapportini_expenses(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,rapportino_id uuid REFERENCES reports(id),worker_id uuid,created_by uuid,type text,description text,amount numeric CHECK(amount>=0),km numeric,category text,vat_rate numeric,is_billable boolean,billable_amount numeric);
@@ -25,7 +25,7 @@ CREATE POLICY tenant ON rapportini_workers TO authenticated USING(EXISTS(SELECT 
 await pg.exec(fs.readFileSync('scripts/migrations/20261108_save_report_atomic.sql','utf8'));
 await pg.exec(fs.readFileSync('scripts/migrations/DRAFT_report_completed_activities.sql','utf8'));
 await pg.query('INSERT INTO projects VALUES ($1,$2),($3,$4)',[id(10),id(1),id(20),id(2)]);
-await pg.query('INSERT INTO workers VALUES ($1,$2),($3,$4)',[id(11),id(1),id(21),id(2)]);
+await pg.query('INSERT INTO workers VALUES ($1,$2,$3),($4,$5,$6)',[id(11),id(1),id(111),id(21),id(2),id(121)]);
 await pg.exec(`SET ROLE authenticated; SET test.uid='${id(11)}'; SET test.company='${id(1)}';`);
 const call=async(r,p,e=null,w=null,c=id(1))=>(await pg.query('SELECT save_report_atomic($1,$2,$3,$4,$5) AS saved',[r,c,p,e,w])).rows[0].saved;
 const payload={company_id:id(1),project_id:id(10),created_by:id(11),date:'2026-11-08',description:'original',completed_activities:[{id:'a',text:'Pulire pavimento'}],total_hours:8,ordinary_hours:8};
@@ -56,5 +56,26 @@ ok((await pg.query('SELECT count(*) n FROM reports')).rows[0].n,beforeRestricted
 await pg.exec(`SET test.role='admin';`);
 const adminReport=await call(null,payload,[{amount:10,type:'CANTIERE'}],[]);
 ok(adminReport.expenses[0].amount,10);
+// Test a candidate using distinct worker and authentication identifiers.
+// This synthetic policy is not a migration or a production-ready rule.
+await pg.exec(`RESET ROLE;
+  DROP POLICY test_expense_role_restriction ON rapportini_expenses;
+  CREATE POLICY test_report_author ON reports AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (current_setting('test.role',true) IN ('admin','supervisor') OR EXISTS (
+    SELECT 1 FROM workers w WHERE w.id=reports.created_by AND w.company_id=reports.company_id AND w.auth_id=auth.uid()
+  ));
+  CREATE POLICY test_expense_role_restriction ON rapportini_expenses AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (current_setting('test.role',true) IN ('admin','supervisor') OR EXISTS (
+    SELECT 1 FROM reports r JOIN workers w ON w.id=r.created_by AND w.company_id=r.company_id
+    WHERE r.id=rapportini_expenses.rapportino_id AND r.company_id=rapportini_expenses.company_id AND w.auth_id=auth.uid()
+  ));
+  SET ROLE authenticated; SET test.role='worker'; SET test.uid='${id(111)}';`);
+const workerReport=await call(null,payload,[{amount:4,type:'CANTIERE'}],[]);
+ok(workerReport.expenses[0].amount,4);
+await assert.rejects(call(null,{...payload,created_by:id(21)},[],[]));checks++;
+await pg.exec(`SET test.uid='${id(12)}';`);
+await assert.rejects(pg.query('INSERT INTO rapportini_expenses(company_id,rapportino_id,amount) VALUES($1,$2,$3)',[id(1),workerReport.id,4]));checks++;
+await pg.exec(`SET test.uid='${id(11)}';`);
 console.log(`PASS ${checks} PostgreSQL checks: rollback, creation, update, preservation, removal, RLS, tenant references, authentication.`);
 } finally {await pg.close()}
+
