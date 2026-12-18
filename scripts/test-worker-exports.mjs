@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 let saved;
 let failSave = false;
 let alertMessage;
-const source = readFileSync(new URL('../src/services/exportService.ts', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/services/exportServiceImpl.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true }
 }).outputText;
@@ -27,7 +27,7 @@ const hours = [7.5, 7.5, 7.5, 7.5, 7, 7.5, 7.5, 7.5, 7.5, 7, 7.5, 5, 5];
 const rows = hours.map((hours, i) => ({
   date: `2026-09-${String(i + 1).padStart(2, '0')}`,
   dateFormatted: `${String(i + 1).padStart(2, '0')}/09/2026`,
-  clientName: 'Test client', projectName: 'Test project', description: 'Test activity',
+  clientName: 'Test client', projectName: 'Test project', description: 'Lavori svolti\n- Pulire pavimento\nNota verifica',
   ordinaryHours: hours, overtimeHours: 0, festiveHours: 0, nightHours: 0, totalHours: hours
 }));
 await service.exportWorkerToExcel([...rows].reverse(), 'it', ' Test Worker ', 'September', 'Test Company');
@@ -36,6 +36,7 @@ await workbook.xlsx.load(saved.data);
 const sheet = workbook.getWorksheet('Rapportino Ore');
 assert.ok(sheet.getCell('A2').value.includes('Test Company'));
 assert.equal(sheet.getCell('A5').value.toISOString(), '2026-09-01T00:00:00.000Z');
+assert.equal(sheet.getCell('D5').value, 'Lavori svolti\n- Pulire pavimento\nNota verifica');
 for (const column of ['A', 'B', 'C']) assert.equal(sheet.getCell(`${column}18`).value, null);
 assert.equal(sheet.getCell('D18').value, 'TOTALE GENERALE');
 assert.equal(sheet.getCell('E18').value, 91.5);
@@ -59,6 +60,10 @@ for (const count of [0, 13, 150]) {
   assert.ok(count < 150 || pages > 1);
   for (let page = 1; page <= pages; page++) assert.ok(pdf.includes(`(Pagina ${page} di ${pages})`), `Missing correct footer on page ${page}`);
   if (count === 13) assert.ok(pdf.includes('(91,5 h)'));
+  if (count === 13) {
+    assert.ok(pdf.includes('Pulire pavimento'), 'PDF should include selected task');
+    assert.ok(pdf.includes('Nota verifica'), 'PDF should include notes');
+  }
 }
 failSave = true;
 await service.exportWorkerToExcel([], 'en', 'Test Worker');
