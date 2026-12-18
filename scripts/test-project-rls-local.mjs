@@ -16,10 +16,12 @@ try {
     GRANT USAGE ON SCHEMA public,auth TO authenticated;
     CREATE TABLE public.companies(id uuid PRIMARY KEY,name text);
     CREATE TABLE public.user_companies(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),auth_id uuid NOT NULL REFERENCES auth.users(id),company_id uuid REFERENCES public.companies(id),role text NOT NULL,created_at timestamptz DEFAULT now(),user_id uuid,UNIQUE(auth_id,company_id));
+    CREATE TABLE public.workers(id uuid PRIMARY KEY,auth_id uuid REFERENCES auth.users(id),company_id uuid REFERENCES public.companies(id),name text);
     CREATE FUNCTION public.is_super_admin() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
     CREATE TABLE public.projects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,client_id uuid,title text,description text,site_address text,contact_person text,phone text,internal_note text,status text,economic_type text,hourly_sale_price numeric,total_amount numeric,is_internal boolean,assigned_worker_ids uuid[],created_at timestamptz DEFAULT now());
     CREATE TABLE public.project_worker_compensations(project_id uuid NOT NULL REFERENCES public.projects(id),worker_id uuid NOT NULL,method text,unit_rate numeric,unit_name text,fixed_amount numeric,PRIMARY KEY(project_id,worker_id));
     ALTER TABLE public.user_companies ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE public.workers ENABLE ROW LEVEL SECURITY;
     ALTER TABLE public.projects ENABLE ROW LEVEL SECURITY;
     ALTER TABLE public.project_worker_compensations ENABLE ROW LEVEL SECURITY;
   `);
