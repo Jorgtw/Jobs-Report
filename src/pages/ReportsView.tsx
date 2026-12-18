@@ -1,4 +1,5 @@
 import { getWorkerCompensation } from '../services/workerCompensation';
+import { toggleReportActivity, type ReportActivity } from '../utils/reportActivities';
 import { CompletedQuantityField } from '../components/CompletedQuantityField';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -136,6 +137,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
     festiveHours: 0,
     nightHours: 0,
     description: '',
+    completedActivities: [] as ReportActivity[],
     expenses: [] as Expense[],
     additionalWorkers: [] as AdditionalWorker[],
     activityType: 'work' as 'work' | 'sickness' | 'holiday' | 'internal'
@@ -166,6 +168,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
       festiveHours: 0,
       nightHours: 0,
       description: '',
+      completedActivities: [],
       expenses: [],
       additionalWorkers: [],
       activityType: 'work'
@@ -327,6 +330,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
       festiveHours: r.festiveHours || 0,
       nightHours: r.nightHours || 0,
       description: r.description,
+      completedActivities: [...(r.completedActivities || [])],
       expenses: [...(r.expenses || [])],
       additionalWorkers: [...(r.additionalWorkers || [])],
       activityType: r.activityType || 'work'
@@ -441,6 +445,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
       festiveHours: newFestiveHours,
       nightHours: newNightHours,
       description: r.description,
+      completedActivities: [],
       expenses: [...(r.expenses || []).map(e => ({ ...e, id: '' }))],
       additionalWorkers: newAdditionalWorkers.map(w => ({ ...w, completedQuantity: undefined })),
       activityType: r.activityType || 'work'
@@ -834,21 +839,22 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                 <FullWidthField label={t('reports.activityType')} className="md:col-span-2">
                   <div className="flex bg-slate-100 p-1 rounded-xl w-full max-w-xs">
                     <button type="button" onClick={() => { if (formData.activityType !== 'work') setFormData({ ...formData, activityType: 'work', projectId: '', startTime: '08:00', endTime: '17:00', breakHours: 1, manualTotalHours: undefined }); }} className={`flex-1 px-4 py-1.5 text-[10px] font-black rounded-lg transition-all ${formData.activityType === 'work' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-400'}`}>{t('reports.activityWork')}</button>
-                    <button type="button" onClick={() => { const intProj = projects.find(p => p.isInternal); setFormData({ ...formData, activityType: 'internal', projectId: intProj?.id || '', startTime: '', endTime: '', breakHours: 0, manualTotalHours: 0 }); }} className={`flex-1 px-4 py-1.5 text-[10px] font-black rounded-lg transition-all ${formData.activityType !== 'work' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}>{t('reports.activityInternal')} / {t('reports.activityAbsence')}</button>
+                    <button type="button" onClick={() => { const intProj = projects.find(p => p.isInternal); setFormData({ ...formData, activityType: 'internal', projectId: intProj?.id || '', completedActivities: [], startTime: '', endTime: '', breakHours: 0, manualTotalHours: 0 }); }} className={`flex-1 px-4 py-1.5 text-[10px] font-black rounded-lg transition-all ${formData.activityType !== 'work' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}>{t('reports.activityInternal')} / {t('reports.activityAbsence')}</button>
                   </div>
                 </FullWidthField>
                 <FullWidthField label={t('reports.headerProject')}>
-                  <select required value={formData.projectId} onChange={e => { const newProjectId = e.target.value; setFormData({ ...formData, projectId: newProjectId, completedQuantity: undefined, additionalWorkers: formData.additionalWorkers.map(w => ({ ...w, completedQuantity: undefined })) }); }} className={inputClasses}>
+                  <select required value={formData.projectId} onChange={e => { const newProjectId = e.target.value; setFormData({ ...formData, projectId: newProjectId, completedActivities: newProjectId === formData.projectId ? formData.completedActivities : [], completedQuantity: undefined, additionalWorkers: formData.additionalWorkers.map(w => ({ ...w, completedQuantity: undefined })) }); }} className={inputClasses}>
                     <option value="">{t('common.select')}</option>
                     {projects.filter(p => { if (editingId && p.id === reports.find(r => r.id === editingId)?.projectId) return true; if (!editingId && p.status !== 'active') return false; if (formData.activityType !== 'work') return p.isInternal; if (p.isInternal) return false; if (authService.canAccessAdmin(user)) return true; return canUserAccessProject(p, user.id); }).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                 </FullWidthField>
-                {formData.activityType === 'work' && selectedProject?.checklist && selectedProject.checklist.length > 0 && (
+                {formData.activityType === 'work' && selectedProject && ((selectedProject.checklist?.length || 0) > 0 || formData.completedActivities.length > 0) && (
                   <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <p className="text-sm font-bold text-slate-700">{t('projects.checklistTitle')}</p>
-                    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
-                      {selectedProject.checklist.map(item => <li key={item.id}>{item.text}</li>)}
-                    </ul>
+                    <div className="mt-2 space-y-2 text-sm text-slate-600">
+                      {(selectedProject.checklist || []).map(item => <label key={item.id} className="flex items-start gap-2"><input type="checkbox" checked={formData.completedActivities.some(activity => activity.id === item.id)} onChange={() => setFormData(current => ({ ...current, completedActivities: toggleReportActivity(current.completedActivities, item) }))} /><span>{formData.completedActivities.find(activity => activity.id === item.id)?.text ?? item.text}</span></label>)}
+                      {formData.completedActivities.filter(activity => !(selectedProject.checklist || []).some(item => item.id === activity.id)).map(activity => <label key={activity.id} className="flex items-start gap-2"><input type="checkbox" checked onChange={() => setFormData(current => ({ ...current, completedActivities: current.completedActivities.filter(item => item.id !== activity.id) }))} /><span>{activity.text}</span></label>)}
+                    </div>
                   </div>
                 )}
                 {user.role === 'admin' && (
