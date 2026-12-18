@@ -114,3 +114,9 @@ Verificato nel progetto Jobs-Report-2-Test con una transazione SQL: l'amministra
 ## Ripresa del 17 dicembre 2026
 
 I test automatici locali di conservazione con data simulata includono il confine dei 60 giorni e non richiedono attesa; sono passati insieme ai test PDF e ai 96 scenari sui compensi. Questo non prova che la cancellazione sia pianificata o che i file vengano eliminati nello Storage di test. È stata aggiunta una ripetizione limitata della ricerca foto quando un messaggio arriva prima del completamento dell'upload; la lista viene ricaricata anche quando si aggiorna la conversazione. Comportamento non ancora verificato con due utenti collegati e Storage reale. Prima della pubblicazione occorrono ancora database di test completo, policy effettive, Storage API e scheduler funzionanti, verifica integrata, e revisione della migrazione rispetto alla funzione effettiva. Chiave privilegiata esposta: rinviata su decisione dell'utente.
+
+## Flusso concordato e schermata rapportino - 18 dicembre 2026
+
+L'amministrazione parte dalla richiesta, seleziona o crea cliente, progetto e personale, definisce attività previste e tariffe. Sul campo il personale sceglie il progetto, consulta le attività previste, descrive il lavoro effettivo e inserisce ore e spese. L'amministrazione verifica e gestisce i successivi stati di fatturazione.
+
+La schermata di compilazione mostra la checklist del progetto in sola lettura e non copia più automaticamente la descrizione prevista nel lavoro svolto. La selezione persistente delle attività svolte non è ancora implementata. Verificato TypeScript con `npx tsc --noEmit`; restano il test visivo e quello integrato. Nessuna modifica alla produzione o pubblicazione.
