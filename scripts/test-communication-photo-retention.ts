@@ -16,4 +16,24 @@ await assert.rejects(collectExpiredPhotos(failed,now),/listing/);
 const failedRemoval={...bucket,remove:async()=>({error:new Error('failed')})};
 await assert.rejects(purgeExpiredPhotos(failedRemoval,now),/removal/);
 await assert.rejects(collectExpiredPhotos(bucket,NaN),/clock/);
+// If the second batch fails, a later run must remove only the remaining files.
+const retryEntries = structuredClone(entries);
+let calls = 0;
+const retryBucket = {
+  list: async (path: string, opts: any) => ({ data: (retryEntries[path] || []).slice(opts.offset, opts.offset + opts.limit), error: null }),
+  remove: async (paths: string[]) => {
+    calls++;
+    if (calls === 2) return { error: new Error('temporary failure') };
+    for (const path of paths) {
+      const slash = path.lastIndexOf('/');
+      const folder = path.slice(0, slash), name = path.slice(slash + 1);
+      retryEntries[folder] = (retryEntries[folder] || []).filter((entry: any) => entry.name !== name);
+    }
+    return { error: null };
+  }
+};
+await assert.rejects(purgeExpiredPhotos(retryBucket, now), /removal/);
+assert.equal(await purgeExpiredPhotos(retryBucket, now), 6);
+assert.equal(await purgeExpiredPhotos(retryBucket, now), 0);
+assert.ok((retryEntries[`${company}/${message}`] || []).some((entry: any) => entry.name === file(201, now).name));
 console.log('PASS photo retention: exact 60-day boundary, pagination, batching and error propagation');
