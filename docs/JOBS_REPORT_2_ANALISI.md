@@ -128,3 +128,7 @@ Preparata nel ramo la selezione di attività con istantanee id/testo, separate d
 ## Note e attività svolte
 
 Nel modulo rapportini è stato aggiunto il campo note, conservato in modifica e duplicazione, e la lista delle attività svolte ha un'etichetta nelle sei lingue. TypeScript e test PostgreSQL isolati passati. Non sono ancora verificati il flusso dall'interfaccia, il database completo e gli export delle attività; la migrazione resta una bozza non applicata.
+
+## Database di prova: rapportini
+
+Nel solo progetto `pquwmzbbmltenwugqdam` create le tabelle sintetiche subcontractors, reports, rapportini_workers e rapportini_expenses, il collegamento lavoratore-subappaltatore e la colonna reports.completed_activities. Una transazione con dati fittizi ha verificato inserimenti e rifiuto di riferimenti inesistenti; rollback concluso. Le tabelle hanno RLS attiva e SELECT negata ad authenticated. Mancano ancora policy, funzioni, trigger, indici e confronto completo con lo schema effettivo; non sono pronte per l'app. La funzione di produzione save_report_atomic è SECURITY INVOKER, firma uuid,uuid,jsonb,jsonb,jsonb, impronta definizione 22b3c54ee189e93759471f86512b8e16. Produzione consultata solo in lettura.
