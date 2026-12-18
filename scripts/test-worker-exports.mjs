@@ -19,6 +19,7 @@ new Function('exports', 'require', 'alert', 'console', compiled)(service, name =
     if (failSave) throw new Error('test download failure');
     saved = { data, name };
   } };
+  if (name === '../i18n') return { resolveKey: (_lang, key) => key };
   if (name.startsWith('.')) return {};
   return require(name);
 }, message => { alertMessage = message; }, { ...console, error() {} });
@@ -65,6 +66,15 @@ for (const count of [0, 13, 150]) {
     assert.ok(pdf.includes('Nota verifica'), 'PDF should include notes');
   }
 }
+await service.generateInterventionPDF(
+  [{ date:'2026-09-01', userId:'worker', totalHours:8, completedActivities:[{id:'one',text:'Pulire pavimento'}], expenses:[], additionalWorkers:[] }],
+  {id:'project',name:'Test project'}, {name:'Test client'}, null, [{id:'worker',name:'Test worker'}],
+  {description:'Intervento',notes:'Nota finale',isCompleted:true,satisfaction:'yes',photos:[],signature:''}, 'it'
+);
+const intervention = Buffer.from(await saved.data.arrayBuffer()).toString('latin1');
+assert.ok(intervention.includes('Pulire pavimento'), 'Intervention PDF should include completed task');
+assert.ok(intervention.includes('Nota finale'), 'Intervention PDF should include final note');
+assert.ok(intervention.includes('01/09/2026'), 'Intervention PDF should include task date');
 failSave = true;
 await service.exportWorkerToExcel([], 'en', 'Test Worker');
 assert.equal(alertMessage, 'Error downloading Excel: test download failure');
