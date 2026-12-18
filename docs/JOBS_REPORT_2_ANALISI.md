@@ -124,3 +124,7 @@ La schermata di compilazione mostra la checklist del progetto in sola lettura e 
 ## Attività svolte nei rapportini - 18 dicembre 2026
 
 Preparata nel ramo la selezione di attività con istantanee id/testo, separate dalla descrizione. La migrazione `scripts/migrations/DRAFT_report_completed_activities.sql` è una bozza derivata dal repository, non applicata; verificare la funzione effettiva e lo schema prima dell'uso. Testata in PostgreSQL isolato con 28 controlli, inclusi salvataggio, conservazione in aggiornamento e rollback per dati non validi. TypeScript e test della selezione passati. Mancano collaudo UI, test integrato, permessi effettivi e aggiornamento export. Non pubblicare prima della migrazione verificata.
+
+## Note e attività svolte
+
+Nel modulo rapportini è stato aggiunto il campo note, conservato in modifica e duplicazione, e la lista delle attività svolte ha un'etichetta nelle sei lingue. TypeScript e test PostgreSQL isolati passati. Non sono ancora verificati il flusso dall'interfaccia, il database completo e gli export delle attività; la migrazione resta una bozza non applicata.
