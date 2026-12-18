@@ -44,5 +44,17 @@ await assert.rejects(call(rid,payload,null,null,id(2)));checks++;
 await pg.exec(`SET test.company='${id(2)}';`);await assert.rejects(call(rid,payload));checks++;
 await pg.exec(`SET test.company='${id(1)}'; SET test.uid='';`);await assert.rejects(call(rid,payload));checks++;
 await pg.exec(`SET test.uid='${id(11)}';`);saved=await call(rid,{},[],[]);ok(saved.expenses.length,0);ok(saved.additionalWorkers.length,0);
+// Reproduce a representative mismatch: the worker can create a report, but
+// an additional restrictive policy prevents them from inserting its expenses.
+await pg.exec(`RESET ROLE;
+  CREATE POLICY test_expense_role_restriction ON rapportini_expenses AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (current_setting('test.role',true) IN ('admin','supervisor'));
+  SET ROLE authenticated; SET test.role='worker';`);
+const beforeRestricted=(await pg.query('SELECT count(*) n FROM reports')).rows[0].n;
+await assert.rejects(call(null,payload,[{amount:10,type:'CANTIERE'}],[]));checks++;
+ok((await pg.query('SELECT count(*) n FROM reports')).rows[0].n,beforeRestricted);
+await pg.exec(`SET test.role='admin';`);
+const adminReport=await call(null,payload,[{amount:10,type:'CANTIERE'}],[]);
+ok(adminReport.expenses[0].amount,10);
 console.log(`PASS ${checks} PostgreSQL checks: rollback, creation, update, preservation, removal, RLS, tenant references, authentication.`);
 } finally {await pg.close()}
