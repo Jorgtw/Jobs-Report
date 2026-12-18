@@ -3,6 +3,13 @@
 -- Existing billing and subscription restrictions continue to apply.
 BEGIN;
 
+-- Direct table writes must not link a report to another company's project.
+CREATE POLICY jr2_report_project_company_guard ON public.reports
+AS RESTRICTIVE FOR ALL TO authenticated
+USING (true)
+WITH CHECK (EXISTS (SELECT 1 FROM public.projects p
+  WHERE p.id = reports.project_id AND p.company_id = reports.company_id));
+
 CREATE POLICY jr2_report_insert_author_guard ON public.reports
 AS RESTRICTIVE FOR INSERT TO authenticated
 WITH CHECK (
@@ -42,5 +49,13 @@ WITH CHECK (EXISTS (
     AND (rapportini_expenses.created_by IS NULL OR rapportini_expenses.created_by = w.id)
     AND (rapportini_expenses.worker_id IS NULL OR rapportini_expenses.worker_id = w.id)
 ));
+
+-- This restrictive guard also applies to the pre-existing manager policies.
+CREATE POLICY jr2_expense_parent_company_guard ON public.rapportini_expenses
+AS RESTRICTIVE FOR ALL TO authenticated
+USING (true)
+WITH CHECK (EXISTS (SELECT 1 FROM public.reports r
+  WHERE r.id = rapportini_expenses.rapportino_id
+    AND r.company_id = rapportini_expenses.company_id));
 COMMIT;
 
