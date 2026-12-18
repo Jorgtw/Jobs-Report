@@ -78,6 +78,8 @@ await pg.exec(`SET test.uid='${id(121)}'; SET test.company='${id(2)}';`);
 await assert.rejects(pg.query('INSERT INTO rapportini_expenses(company_id,rapportino_id,amount) VALUES($1,$2,$3)',[id(1),workerReport.id,4]));checks++;
 await pg.exec(`SET test.uid='${id(112)}'; SET test.company='${id(1)}'; SET test.role='admin';`);
 ok((await pg.query('UPDATE reports SET description=$1 WHERE id=$2 RETURNING id',['admin update',workerReport.id])).rows.length,1);
+await assert.rejects(pg.query('INSERT INTO reports(company_id,project_id,created_by) VALUES($1,$2,$3)',[id(1),id(20),id(11)]));checks++;
+await assert.rejects(pg.query('INSERT INTO rapportini_expenses(company_id,rapportino_id,amount) VALUES($1,$2,$3)',[id(2),workerReport.id,4]));checks++;
 console.log(`PASS ${checks} PostgreSQL checks: rollback, creation, update, preservation, removal, RLS, tenant references, authentication.`);
 } finally {await pg.close()}
 
