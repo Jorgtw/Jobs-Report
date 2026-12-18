@@ -19,8 +19,17 @@ const remaining=tables.rapportini_expenses.filter(x=>x.rapportino_id===r.id);
 assert.equal(remaining.length,1);assert.equal(remaining[0].amount,12.4);assert.equal(tables.reports.find(x=>x.id===r.id).description,'TEST modifica persistita');
 console.log(JSON.stringify({passed:['3 rapportini:20 ore e 57.40 spese','estremi data inclusivi','periodo vuoto','modifica persistita','errore aggiornamento principale propagato'],expenseFailure:{errorPropagated:true,previousExpenses:1,remainingExpenses:remaining.length,reportDescription:tables.reports.find(x=>x.id===r.id).description},summarySample:(await db.getSummary())[0]},null,2));
 
-const created=await db.addReport({...r,id:undefined,description:'TEST inserimento atomico',expenses:[{type:'CANTIERE',amount:9.5,description:'Nuova spesa'}],additionalWorkers:[{userId:'test-admin',startTime:'08:00',endTime:'10:00',breakHours:0}]});
+const created=await db.addReport({...r,id:undefined,description:'TEST inserimento atomico',notes:'Nota test',completedActivities:[{id:'a',text:'Pulire pavimento'}],expenses:[{type:'CANTIERE',amount:9.5,description:'Nuova spesa'}],additionalWorkers:[{userId:'test-admin',startTime:'08:00',endTime:'10:00',breakHours:0}]});
 assert.equal(created.expenses[0].amount,9.5);assert.equal(created.additionalWorkers[0].totalHours,2);
+assert.deepEqual(created.completedActivities,[{id:'a',text:'Pulire pavimento'}]);
+assert.equal(created.notes,'Nota test');
+let reread=(await db.getReports()).find(x=>x.id===created.id);
+assert.deepEqual(reread.completedActivities,[{id:'a',text:'Pulire pavimento'}]);
+assert.equal(reread.notes,'Nota test');
+await db.updateReport(created.id,{...reread,description:'Descrizione aggiornata'});
+reread=(await db.getReports()).find(x=>x.id===created.id);
+assert.deepEqual(reread.completedActivities,[{id:'a',text:'Pulire pavimento'}]);
+assert.equal(reread.notes,'Nota test');
 const stateBefore=JSON.stringify(tables);failNext('rapportini_workers','insert');await assert.rejects(db.addReport({...r,id:undefined,additionalWorkers:[{userId:'test-admin',startTime:'08:00',endTime:'10:00',breakHours:0}]}));assert.equal(JSON.stringify(tables),stateBefore);
 const originalRpc=supabase.rpc;supabase.rpc=async()=>({data:null,error:{message:'RPC missing'}});await assert.rejects(db.updateReport(r.id,{...r,description:'must not fall back'}));assert.equal(JSON.stringify(tables),stateBefore);supabase.rpc=originalRpc;
 console.log('PASS real dbService: atomic create + mapped helper/expense, failed creation leaves no orphan, missing RPC does not fall back to unsafe writes.');
