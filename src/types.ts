@@ -119,10 +119,10 @@ export interface Project {
 
 export interface Expense {
   id: string;
-  type: 'CANTIERE' | 'RIMBORSO' | 'KM' | string; // Lascio 'string' finch� la UI non � strict
+  type: 'CANTIERE' | 'RIMBORSO' | 'KM' | string; // Lascio 'string' finché la UI non è strict
   amount: number;
   description: string;
-  notes?: string; // Manteniamo provvisoriamente per retrocompatibilit� UI
+  notes?: string; // Manteniamo provvisoriamente per retrocompatibilità UI
   km?: number | null;
   workerId?: string | null;
   createdBy?: string;
