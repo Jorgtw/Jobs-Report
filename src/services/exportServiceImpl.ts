@@ -1527,6 +1527,32 @@ export const generateInterventionPDF = async (
   doc.text(descLines, margin, y);
   y += descLines.length * 5 + 6;
 
+  // Completed tasks belong to individual reports, not the shared project checklist.
+  const taskRows = reports.flatMap(r => (Array.isArray(r.completedActivities) ? r.completedActivities : [])
+    .filter((item: any) => item && typeof item.text === 'string' && item.text.trim())
+    .map((item: any) => [formatDateEU(r.date), item.text.trim()]));
+  if (taskRows.length > 0) {
+    const labels: Record<string, string> = {
+      it: 'Attività svolte', en: 'Completed activities', es: 'Actividades realizadas',
+      da: 'Udførte opgaver', pl: 'Wykonane zadania', tr: 'Tamamlanan görevler'
+    };
+    autoTable(doc, {
+      startY: y,
+      margin: { left: margin, right: margin },
+      head: [[t('reports.date'), labels[lang] || labels.en]],
+      body: taskRows,
+      theme: 'grid',
+      headStyles: { fillColor: [79, 70, 229], textColor: 255, fontSize: 8 },
+      bodyStyles: { fontSize: 8.5, textColor: [30, 41, 59] },
+      columnStyles: { 0: { cellWidth: 30 }, 1: { cellWidth: 152 } }
+    });
+    y = (doc as any).lastAutoTable.finalY + 8;
+    if (y > doc.internal.pageSize.getHeight() - 40) {
+      doc.addPage();
+      y = 20;
+    }
+  }
+
   // Team Personnel Hours Breakdown per Date + Worker
   doc.setDrawColor(226, 232, 240);
   doc.line(margin, y, pageW - margin, y);
