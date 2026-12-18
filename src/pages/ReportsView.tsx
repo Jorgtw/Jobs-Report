@@ -48,6 +48,10 @@ import { UpgradeModal } from '../components/UpgradeModal';
 import { ComplianceReportModal } from '../components/ComplianceReportModal';
 import { InterventionReportModal } from '../components/InterventionReportModal';
 const OutputSamplesModal = React.lazy(() => import('../components/OutputSamplesModal').then(m => ({ default: m.OutputSamplesModal })));
+const completedActivitiesLabel: Record<string, string> = {
+  it: 'Attività svolte', en: 'Completed activities', es: 'Actividades realizadas',
+  da: 'Udførte opgaver', pl: 'Wykonane zadania', tr: 'Tamamlanan görevler'
+};
 
 interface ReportsViewProps {
   user: User;
@@ -137,6 +141,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
     festiveHours: 0,
     nightHours: 0,
     description: '',
+    notes: '',
     completedActivities: [] as ReportActivity[],
     expenses: [] as Expense[],
     additionalWorkers: [] as AdditionalWorker[],
@@ -168,6 +173,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
       festiveHours: 0,
       nightHours: 0,
       description: '',
+      notes: '',
       completedActivities: [],
       expenses: [],
       additionalWorkers: [],
@@ -299,7 +305,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (editingId && !authService.can(user, 'update', 'reports')) return;
-    const payload = { ...formData, notes: '', teamTotalHours: globalTotalHours,
+    const payload = { ...formData, teamTotalHours: globalTotalHours,
       completedQuantity: getWorkerCompensation(selectedProject, formData.userId).method === 'PER_UNIT' ? formData.completedQuantity : undefined,
       additionalWorkers: formData.additionalWorkers.map(w => ({
         ...w,
@@ -330,6 +336,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
       festiveHours: r.festiveHours || 0,
       nightHours: r.nightHours || 0,
       description: r.description,
+      notes: r.notes || '',
       completedActivities: [...(r.completedActivities || [])],
       expenses: [...(r.expenses || [])],
       additionalWorkers: [...(r.additionalWorkers || [])],
@@ -445,6 +452,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
       festiveHours: newFestiveHours,
       nightHours: newNightHours,
       description: r.description,
+      notes: r.notes || '',
       completedActivities: [],
       expenses: [...(r.expenses || []).map(e => ({ ...e, id: '' }))],
       additionalWorkers: newAdditionalWorkers.map(w => ({ ...w, completedQuantity: undefined })),
@@ -850,7 +858,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                 </FullWidthField>
                 {formData.activityType === 'work' && selectedProject && ((selectedProject.checklist?.length || 0) > 0 || formData.completedActivities.length > 0) && (
                   <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <p className="text-sm font-bold text-slate-700">{t('projects.checklistTitle')}</p>
+                    <p className="text-sm font-bold text-slate-700">{completedActivitiesLabel[lang] || completedActivitiesLabel.en}</p>
                     <div className="mt-2 space-y-2 text-sm text-slate-600">
                       {(selectedProject.checklist || []).map(item => <label key={item.id} className="flex items-start gap-2"><input type="checkbox" checked={formData.completedActivities.some(activity => activity.id === item.id)} onChange={() => setFormData(current => ({ ...current, completedActivities: toggleReportActivity(current.completedActivities, item) }))} /><span>{formData.completedActivities.find(activity => activity.id === item.id)?.text ?? item.text}</span></label>)}
                       {formData.completedActivities.filter(activity => !(selectedProject.checklist || []).some(item => item.id === activity.id)).map(activity => <label key={activity.id} className="flex items-start gap-2"><input type="checkbox" checked onChange={() => setFormData(current => ({ ...current, completedActivities: current.completedActivities.filter(item => item.id !== activity.id) }))} /><span>{activity.text}</span></label>)}
@@ -866,6 +874,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                 <CompletedQuantityField className="md:col-span-2" project={selectedProject} workerId={formData.userId} value={formData.completedQuantity} onChange={completedQuantity => setFormData(f => ({ ...f, completedQuantity }))} />
                 <FullWidthField label={t('reports.headerDate')}><input type="date" required value={formData.date} onChange={e => setFormData({ ...formData, date: e.target.value })} className={inputClasses} /></FullWidthField>
                 <div className="md:col-span-2"><FullWidthField label={t('reports.description')}><textarea required rows={2} value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} className={inputClasses} /></FullWidthField></div>
+                <div className="md:col-span-2"><FullWidthField label={t('reports.headerExtraNotes')}><textarea rows={2} value={formData.notes} onChange={e => setFormData({ ...formData, notes: e.target.value })} className={inputClasses} /></FullWidthField></div>
                 {user.role === 'admin' && (
                   <div className="hidden">
                   </div>
