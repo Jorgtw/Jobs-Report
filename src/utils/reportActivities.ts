@@ -13,3 +13,10 @@ export function toggleReportActivity(selected: ReportActivity[], task: ProjectCh
   }
   return [...selected, { id: task.id, text: task.text }];
 }
+
+/** Prepare report text for exports without changing the saved description. */
+export function reportWorkText(description: string, activities: ReportActivity[] = [], notes = ''): string {
+  return [description.trim(), ...activities.map(item => `- ${item.text.trim()}`).filter(item => item !== '- '), notes.trim()]
+    .filter(Boolean)
+    .join('\n');
+}
