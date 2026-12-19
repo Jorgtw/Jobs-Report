@@ -2100,7 +2100,7 @@ class DBService {
       manualTotalHours: r.manual_total_hours != null ? Number(r.manual_total_hours) : undefined,
       description: r.description || '',
       completedActivities: Array.isArray(r.completed_activities) ? r.completed_activities.filter((item: any) => item && typeof item.id === 'string' && typeof item.text === 'string') : [],
-      notes: r.travel_notes || r.Notes || '',
+      notes: r.Notes || r.travel_notes || '',
       travelNotes: r.travel_notes || '',
       expenses: expensesList,
       additionalWorkers: (r.additionalWorkers || []).map((aw: any) => {
