@@ -3,7 +3,9 @@ import { createClient } from '@supabase/supabase-js';
 import { S3Client, ListObjectsV2Command, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { decodePhoto, parsePhotoPath, photoFolder, photoIsCurrent } from './_lib/photo-policy.js';
 
-// This endpoint is intentionally limited to the isolated Jobs-Report 2 test environment.
+// Only explicit environment, database and bucket combinations are permitted.
+const PROD_URL = 'https://gqetgbqlxljhhcaggoke.supabase.co';
+const PROD_BUCKET = 'jobs-report-photos-test';
 const TEST_URL = 'https://pquwmzbbmltenwugqdam.supabase.co';
 const TEST_BUCKET = 'jobs-report-photos-test';
 
@@ -13,9 +15,13 @@ export default async function handler(req, res) {
   if (!['GET', 'POST'].includes(req.method)) return res.status(405).json({ error: 'Method not allowed' });
   const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: key, R2_ACCOUNT_ID: account,
     R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey, R2_BUCKET_NAME: bucket } = process.env;
-  if (url !== TEST_URL || bucket !== TEST_BUCKET || !key || !/^[a-f0-9]{32}$/i.test(account || '') || !accessKeyId || !secretAccessKey) {
+  const allowed = (process.env.VERCEL_ENV === 'preview' && url === TEST_URL && bucket === TEST_BUCKET) ||
+    (process.env.VERCEL_ENV === 'production' && url === PROD_URL && bucket === PROD_BUCKET);
+  if (!allowed || !key || !/^[a-f0-9]{32}$/i.test(account || '') || !accessKeyId || !secretAccessKey) {
     return res.status(503).json({ error: 'Test photo service not configured' });
   }
+  // Production uses its own key prefix; preview retains its existing object keys.
+  const storagePrefix = process.env.VERCEL_ENV === 'production' ? 'production/' : '';
   const match = /^Bearer\s+([^\s]+)$/i.exec(req.headers.authorization || '');
   if (!match) return res.status(401).json({ error: 'Authentication required' });
   const token = match[1];
@@ -50,23 +56,23 @@ export default async function handler(req, res) {
       let data;
       try { data = decodePhoto(req.body?.photo); } catch { return res.status(400).json({ error: 'Invalid JPEG photo' }); }
       const objectKey = photoFolder(company, message) + randomUUID() + '.jpg';
-      await s3.send(new PutObjectCommand({ Bucket: bucket, Key: objectKey, Body: data, ContentType: 'image/jpeg' }));
+      await s3.send(new PutObjectCommand({ Bucket: bucket, Key: storagePrefix + objectKey, Body: data, ContentType: 'image/jpeg' }));
       return res.status(201).json({ path: objectKey });
     }
     if (action === 'list') {
       let tokenPage;
       const paths = [];
       do {
-        const page = await s3.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: photoFolder(company, message), ContinuationToken: tokenPage }));
+        const page = await s3.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: storagePrefix + photoFolder(company, message), ContinuationToken: tokenPage }));
         for (const obj of page.Contents || []) {
-          try { parsePhotoPath(obj.Key); if (photoIsCurrent(obj.LastModified)) paths.push(obj.Key); } catch { /* ignore unexpected keys */ }
+          try { if (!obj.Key?.startsWith(storagePrefix)) continue; const logicalPath = obj.Key.slice(storagePrefix.length); parsePhotoPath(logicalPath); if (photoIsCurrent(obj.LastModified)) paths.push(logicalPath); } catch { /* ignore unexpected keys */ }
         }
         tokenPage = page.IsTruncated ? page.NextContinuationToken : undefined;
         if (page.IsTruncated && !tokenPage) throw new Error('Invalid storage pagination');
       } while (tokenPage);
       return res.status(200).json({ paths });
     }
-    const object = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: path }));
+    const object = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: storagePrefix + path }));
     if (!object.Body || !photoIsCurrent(object.LastModified) || object.ContentType !== 'image/jpeg' || object.ContentLength > 3 * 1024 * 1024) return res.status(404).json({ error: 'Photo not available' });
     const bytes = Buffer.from(await object.Body.transformToByteArray());
     if (bytes.length > 3 * 1024 * 1024) return res.status(404).json({ error: 'Photo not available' });
