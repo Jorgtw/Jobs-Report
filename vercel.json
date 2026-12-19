@@ -38,7 +38,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "development/jobs-report-2": false
+      "development/jobs-report-2": false,
+      "codex/r2-photos-test": false
     }
   }
 }
