@@ -65,6 +65,7 @@ await pg.exec(`RESET ROLE;
   DROP POLICY tenant ON rapportini_expenses;
   CREATE POLICY expense_read ON rapportini_expenses FOR SELECT TO authenticated USING(EXISTS(SELECT 1 FROM reports r WHERE r.id=rapportino_id));
   CREATE POLICY expense_manager ON rapportini_expenses FOR INSERT TO authenticated WITH CHECK(current_setting('test.role',true) IN ('admin','supervisor'));
+  CREATE POLICY expense_manager_update ON rapportini_expenses FOR UPDATE TO authenticated USING(current_setting('test.role',true) IN ('admin','supervisor')) WITH CHECK(current_setting('test.role',true) IN ('admin','supervisor'));
 `);
 await pg.exec(fs.readFileSync('scripts/migrations/DRAFT_report_worker_expense_access.sql','utf8'));
 await pg.exec(`SET ROLE authenticated; SET test.role='worker'; SET test.uid='${id(111)}';`);
@@ -80,6 +81,9 @@ await pg.exec(`SET test.uid='${id(112)}'; SET test.company='${id(1)}'; SET test.
 ok((await pg.query('UPDATE reports SET description=$1 WHERE id=$2 RETURNING id',['admin update',workerReport.id])).rows.length,1);
 await assert.rejects(pg.query('INSERT INTO reports(company_id,project_id,created_by) VALUES($1,$2,$3)',[id(1),id(20),id(11)]));checks++;
 await assert.rejects(pg.query('INSERT INTO rapportini_expenses(company_id,rapportino_id,amount) VALUES($1,$2,$3)',[id(2),workerReport.id,4]));checks++;
+ok(Number((await pg.query('UPDATE rapportini_expenses SET amount=5 WHERE rapportino_id=$1 RETURNING amount',[workerReport.id])).rows[0].amount),5);
+await assert.rejects(pg.query('UPDATE rapportini_expenses SET company_id=$1 WHERE rapportino_id=$2',[id(2),workerReport.id]));checks++;
+ok((await pg.query('SELECT company_id FROM rapportini_expenses WHERE rapportino_id=$1',[workerReport.id])).rows[0].company_id,id(1));
 console.log(`PASS ${checks} PostgreSQL checks: rollback, creation, update, preservation, removal, RLS, tenant references, authentication.`);
 } finally {await pg.close()}
 
