@@ -56,6 +56,16 @@ const retroactive = await db.getSummary();
 assert.equal(retroactive.find((r:any) => r.id === 'first_main').cost, 465); // 8 ordinary * 50 + 2 overtime * 30 + extra 5
 assert.equal(retroactive.find((r:any) => r.id === 'later_aw_0').cost, 5); // zero is a valid project rate; extra cost remains
 assert.equal(retroactive.find((r:any) => r.id === 'first_main').hourlyCost, 50);
+// Subcontractors, whether main or additional, use the project rate on old
+// reports and are classified as subcontract costs rather than personnel.
+const usersBefore = db.getUsers;
+db.getUsers = async () => ['fixed','unit','hourly'].map(id => ({ id, name:id, hourlyRate:20, overtimeHourlyRate:30, extraCost:5, subcontractorId:id === 'hourly' || id === 'unit' ? 'subcontractor-a' : null }));
+const subcontracted = await db.getSummary();
+const subMain = subcontracted.find((r:any) => r.id === 'first_main');
+const subAdditional = subcontracted.find((r:any) => r.id === 'later_aw_0');
+assert.equal(subMain.hourlyCost,50); assert.equal(subMain.subcontractorCost,465); assert.equal(subMain.personnelCost,0); assert.equal(subMain.subcontractorId,'subcontractor-a');
+assert.equal(subAdditional.hourlyCost,0); assert.equal(subAdditional.subcontractorCost,5); assert.equal(subAdditional.personnelCost,0); assert.equal(subAdditional.subcontractorId,'subcontractor-a');
+db.getUsers = usersBefore;
 db.getProjects = projectBefore;
 const filtered = await db.getSummary('2026-02-01');
 assert.equal(filtered.reduce((sum: number,r: any) => sum + r.cost,0),31.25);
@@ -80,3 +90,4 @@ assert.equal(workbook.worksheets.length,1);
 assert.equal(workbook.worksheets[0].getColumn(10).values.slice(2).reduce((s: number,v: any) => s+(typeof v === 'number'?v:0),0),1156.25);
 assert.equal(workbook.worksheets[0].getColumn(9).values.slice(2).reduce((s: number,v: any) => s+(typeof v === 'number'?v:0),0),900);
 console.log('PASS: 96 legacy scenarios; hourly/unit/fixed math; real summary integration, filters, helpers, mapping and exports.');
+
