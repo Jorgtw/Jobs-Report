@@ -36,44 +36,37 @@ export const usePushNotifications = (user: User | null) => {
     };
   }, [user, permission]);
 
+  const getCurrentDeviceToken = async (): Promise<string | null> => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+    const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    await navigator.serviceWorker.ready;
+    return requestForToken(registration);
+  };
+
   const checkSubscriptionAndRefresh = async () => {
     if (!user) return;
-    
     try {
+      if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') {
+        setIsSubscribed(false);
+        return;
+      }
+      const token = await getCurrentDeviceToken();
+      if (!token) { setIsSubscribed(false); return; }
       const { data: subs, error } = await supabase
         .from('user_push_subscriptions')
         .select('id, updated_at')
         .eq('worker_id', user.id)
+        .eq('fcm_token', token)
         .eq('is_active', true)
         .limit(1);
-
       if (error) throw error;
-      
       const sub = subs && subs.length > 0 ? subs[0] : null;
-
-      const isPermissionGranted = typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted';
-
-      if (isPermissionGranted && !sub) {
-        console.log('[PUSH] Permesso accordato ma token non presente nel DB. Auto-iscrizione in corso...');
-        await subscribeUser();
-        return;
-      }
-
-      setIsSubscribed(!!sub);
-
-      // Se il token non viene aggiornato da più di 3 giorni o è mancante, lo aggiorniamo
-      if (sub && isPermissionGranted) {
-        const lastUpdate = new Date(sub.updated_at).getTime();
-        const now = new Date().getTime();
-        const daysSinceUpdate = (now - lastUpdate) / (1000 * 60 * 60 * 24);
-        
-        if (daysSinceUpdate > 3) {
-          console.log('[PUSH] Token risalente a più di 3 giorni fa. Aggiornamento in corso...');
-          await subscribeUser();
-        }
-      }
+      if (!sub) { await subscribeUser(); return; }
+      setIsSubscribed(true);
+      const daysSinceUpdate = (Date.now() - new Date(sub.updated_at).getTime()) / (1000 * 60 * 60 * 24);
+      if (daysSinceUpdate > 3) await subscribeUser();
     } catch (error) {
-      console.error("[PUSH] Errore verifica sottoscrizione:", error);
+      console.error('[PUSH] Errore verifica sottoscrizione:', error);
       setIsSubscribed(false);
     }
   };
@@ -150,10 +143,13 @@ export const usePushNotifications = (user: User | null) => {
     
     setLoading(true);
     try {
+      const token = await getCurrentDeviceToken();
+      if (!token) throw new Error('Current device token unavailable');
       const { error } = await supabase
         .from('user_push_subscriptions')
         .update({ is_active: false })
-        .eq('worker_id', user.id);
+        .eq('worker_id', user.id)
+        .eq('fcm_token', token);
 
       if (!error) {
         // Notifichiamo il cambiamento a tutte le altre istanze dell'hook
