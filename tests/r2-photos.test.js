@@ -9,7 +9,7 @@ const message = '40000000-0000-4000-8000-000000000001';
 const sender = '30000000-0000-4000-8000-000000000001';
 const recipient = '30000000-0000-4000-8000-000000000002';
 const file = `${company}/${message}/50000000-0000-4000-8000-000000000001.jpg`;
-Object.assign(process.env, { VITE_SUPABASE_URL: 'https://pquwmzbbmltenwugqdam.supabase.co', VITE_SUPABASE_ANON_KEY: 'test-key', R2_ACCOUNT_ID: 'a'.repeat(32), R2_ACCESS_KEY_ID: 'test', R2_SECRET_ACCESS_KEY: 'test', R2_BUCKET_NAME: 'jobs-report-photos-test' });
+Object.assign(process.env, { VERCEL_ENV: 'preview', VITE_SUPABASE_URL: 'https://pquwmzbbmltenwugqdam.supabase.co', VITE_SUPABASE_ANON_KEY: 'test-key', R2_ACCOUNT_ID: 'a'.repeat(32), R2_ACCESS_KEY_ID: 'test', R2_SECRET_ACCESS_KEY: 'test', R2_BUCKET_NAME: 'jobs-report-photos-test' });
 let identity = 'sender';
 let visible = true;
 let sent = [];
@@ -79,4 +79,24 @@ test('fails closed outside test project', async () => {
   assert.equal((await call('GET', { action: 'list', companyId: company, messageId: message })).statusCode, 503);
   assert.equal(sent.length, 0);
   process.env.R2_BUCKET_NAME = 'jobs-report-photos-test';
+});
+
+test('requires isolated production and preview configurations', async () => {
+  const prev = { ...process.env };
+  try {
+    process.env.VERCEL_ENV = 'production';
+    assert.equal((await call('GET', { action: 'list', companyId: company, messageId: message })).statusCode, 503);
+    process.env.VITE_SUPABASE_URL = 'https://gqetgbqlxljhhcaggoke.supabase.co';
+    process.env.R2_BUCKET_NAME = 'jobs-report-photos-test';
+    objects = [{ Key: 'production/' + file, LastModified: new Date() }]; sent = [];
+    const result = await call('GET', { action: 'list', companyId: company, messageId: message });
+    assert.equal(result.statusCode, 200);
+    assert.deepEqual(result.value.paths, [file]);
+    assert.equal(sent[0].input.Prefix, 'production/' + company + '/' + message + '/');
+    const photo = Buffer.from([255,216,255,1,2,255,217]).toString('base64'); identity = 'sender'; sent = [];
+    assert.equal((await call('POST', {}, { companyId: company, messageId: message, photo })).statusCode, 201);
+    assert.ok(sent[0].input.Key.startsWith('production/' + company + '/' + message + '/'));
+    process.env.VERCEL_ENV = 'preview';
+    assert.equal((await call('GET', { action: 'list', companyId: company, messageId: message })).statusCode, 503);
+  } finally { Object.assign(process.env, prev); }
 });
