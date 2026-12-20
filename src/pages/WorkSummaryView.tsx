@@ -28,6 +28,7 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
   const queryClient = useQueryClient();
   const { data: clients = [] } = useClients(user?.companyId ?? undefined, user?.id);
   const { lang, t } = useTranslation();
+  const perVisitLabel: Record<string, string> = { it: 'Per intervento', en: 'Per visit', es: 'Por intervención', da: 'Pr. besøg', pl: 'Za wizytę', tr: 'İş başına' };
 
   const { data: rawSummary = [] } = useSummary(user?.companyId ?? undefined, user?.id);
   const { data: projects = [] } = useProjects(user?.companyId ?? undefined, user?.id);
@@ -488,7 +489,7 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
             {[t('common.projects'), t('common.personnel'), t('reports.compensationMethod'), t('reports.totalHoursLabel'), t('reports.completedQuantity'), t('reports.unitRate'), t('reports.compensationCost')].map(h => <th key={h} className="p-2 text-left">{h}</th>)}
           </tr></thead><tbody>{compensationGroups.map(row => <tr key={row.key} className="border-t">
             <td className="p-2">{row.projectName}</td><td className="p-2">{row.userName}</td>
-            <td className="p-2">{t(row.method === 'PER_UNIT' ? 'reports.compensationPerUnit' : row.method === 'FIXED_PROJECT' ? 'reports.compensationFixed' : 'reports.compensationHourly')}</td>
+            <td className="p-2">{row.method === 'PER_VISIT' ? (perVisitLabel[lang] || perVisitLabel.en) : t(row.method === 'PER_UNIT' ? 'reports.compensationPerUnit' : row.method === 'FIXED_PROJECT' ? 'reports.compensationFixed' : 'reports.compensationHourly')}</td>
             <td className="p-2">{row.hours.toLocaleString(localeMap[lang])}</td>
             <td className="p-2">{row.method === 'PER_UNIT' ? `${row.quantity.toLocaleString(localeMap[lang])} ${row.unitName || ''}` : '—'}</td>
             <td className="p-2">{row.method === 'PER_UNIT' ? formatCurrency(row.unitRate || 0) : '—'}</td>
@@ -583,3 +584,4 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
 };
 
 export default WorkSummaryView;
+
