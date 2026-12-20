@@ -32,7 +32,7 @@ export function ExtraWorkEditor({ value, onChange, lang, canPrice, workers, disa
   return <section className="space-y-3 rounded-2xl border border-blue-100 bg-blue-50 p-4">
     <div className="flex items-center justify-between gap-3">
       <h3 className="font-bold text-slate-900">{l.title}</h3>
-      <button type="button" disabled={disabled} onClick={() => onChange([...value, { id: crypto.randomUUID(), description: '', pricing: 'FIXED', status: 'PENDING', workers: [] }])}
+      <button type="button" disabled={disabled} onClick={() => onChange([...value, { id: crypto.randomUUID(), description: '', pricing: 'FIXED', status: 'PENDING', workers: !canPrice && workers.length === 1 ? [{ workerId: workers[0].id, hours: 0 }] : [] }])}
         className="rounded-lg bg-white px-3 py-2 text-sm font-bold text-blue-700 disabled:opacity-50">{l.add}</button>
     </div>
     {value.map(item => <div key={item.id} className="space-y-3 rounded-xl border border-blue-100 bg-white p-3">

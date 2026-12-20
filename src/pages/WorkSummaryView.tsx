@@ -90,6 +90,8 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
     });
   }, [summary, filters, projects, adminStatus]);
 
+  const reportCount = useMemo(() => new Set(filteredData.map(row => row.reportId || row.id.split('_')[0])).size, [filteredData]);
+
 
 
   const compensationGroups = useMemo(() => {
@@ -375,7 +377,7 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
                   const val = e.target.value;
                   if (!val) return;
                   const confirmMsg = t('reports.confirmUpdateStatus')
-                    .replace('{count}', filteredData.length.toString())
+                    .replace('{count}', reportCount.toString())
                     .replace('{status}', getStatusLabel(val));
                   if (!window.confirm(confirmMsg)) {
                     e.target.value = '';
@@ -392,7 +394,7 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
                 }}
                 className="w-full sm:w-auto px-4 py-1.5 bg-white border-2 border-slate-200 text-slate-700 text-sm font-bold rounded-lg shadow-sm hover:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer"
               >
-                <option value="">{t('common.update')} {t('reports.statusLabel')} ({filteredData.length})</option>
+                <option value="">{t('common.update')} {t('reports.statusLabel')} ({reportCount})</option>
                 <option value="Pending">{t('common.statusPending')}</option>
                 <option value="ReadyToInvoice">{t('common.statusReadyToInvoice')}</option>
                 <option value="Fatturato">{t('common.statusInvoiced')}</option>

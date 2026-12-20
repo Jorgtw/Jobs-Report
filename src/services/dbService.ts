@@ -1,6 +1,6 @@
 import { getWorkerCompensation, fixedCostEntries, visitCostEntries, compensationSummary } from './workerCompensation';
 import { allocateExtraWork, type ExtraWork } from './extraWork';
-import { ReportSummary, Client, InternalCommunication, CommTargetType, CommType, CommStatus } from '../types';
+import { ReportSummary, WorkReport, Client, InternalCommunication, CommTargetType, CommType, CommStatus } from '../types';
 import { supabase } from './supabase';
 import { canPerformAction, CompanyAction } from '../utils/companyStatePolicy';
 import { calculateFinancials } from './billingEngine';
@@ -45,6 +45,18 @@ class DBService {
 
   public setIsSuperAdmin(isSA: boolean) {
     this.isSuperAdminRole = isSA;
+  }
+
+  private async isOperationalWorker(): Promise<boolean> {
+    if (this.isSuperAdminRole) return false;
+    const companyId = this.requireCompanyId();
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !session) throw new Error('Authentication required');
+    const { data, error } = await supabase.from('user_companies').select('role')
+      .eq('company_id', companyId).eq('auth_id', session.user.id).maybeSingle();
+    if (error) throw error;
+    if (!data?.role) throw new Error('Company membership unavailable');
+    return ['operator', 'worker'].includes(String(data.role).toLowerCase());
   }
 
   public requireCompanyId(): string {
@@ -1446,7 +1458,7 @@ class DBService {
     }
   }
 
-  async getClients() {
+  async getClients(): Promise<Client[]> {
     await this.checkAuthSession();
     const compId = this.requireCompanyId();
 
@@ -1455,6 +1467,11 @@ class DBService {
       return [];
     }
 
+    if (await this.isOperationalWorker()) {
+      const { data, error } = await supabase.rpc('jr2_worker_clients', { p_company_id: compId });
+      if (error) throw error;
+      return (data || []).map((c: any) => this.mapSupabaseClient(c));
+    }
     const { data, error } = await supabase
       .from('clients')
       .select('*')
@@ -1558,10 +1575,15 @@ class DBService {
     };
   }
 
-  async getProjects() {
+  async getProjects(): Promise<any[]> {
     await this.checkAuthSession();
     const compId = this.requireCompanyId();
 
+    if (await this.isOperationalWorker()) {
+      const { data, error } = await supabase.rpc('jr2_worker_projects', { p_company_id: compId });
+      if (error) throw error;
+      return (data || []).map((p: any) => this.mapSupabaseProject(p));
+    }
     const { data, error } = await supabase
       .from('projects')
       .select('*, worker_compensations:project_worker_compensations(*)')
@@ -2153,10 +2175,17 @@ class DBService {
       createdAt: new Date(r.created_at).getTime(),
     };
   }
-  async getReports(dateFrom?: string, dateTo?: string) {
+  async getReports(dateFrom?: string, dateTo?: string): Promise<WorkReport[]> {
     await this.checkAuthSession();
     const compId = this.requireCompanyId();
 
+    if (await this.isOperationalWorker()) {
+      const { data, error } = await supabase.rpc('jr2_worker_reports', {
+        p_company_id: compId, p_date_from: dateFrom || null, p_date_to: dateTo || null
+      });
+      if (error) throw error;
+      return (data || []).map((r: any) => this.mapSupabaseReport(r));
+    }
     let query = supabase
       .from('reports')
       .select(`*, additionalWorkers:rapportini_workers(*), expenses:rapportini_expenses(*), extraWork:jr2_report_extras(*, workers:jr2_report_extra_workers(*, pay:jr2_report_extra_worker_pay(*)), financials:jr2_report_extra_financials(*))`)
@@ -2271,9 +2300,13 @@ class DBService {
 
     const args = { p_report_id: id, p_company_id: this.requireCompanyId(), p_report: newReport,
       p_expenses: expensesToSave, p_workers: workersToSave };
-    const { data, error } = extraWork === undefined
-      ? await supabase.rpc('save_report_atomic', args)
-      : await supabase.rpc('jr2_save_report_with_extras', { ...args, p_extras: extraWork });
+    const worker = await this.isOperationalWorker();
+    if (worker && id) throw new Error('Workers cannot edit submitted reports');
+    const { data, error } = worker
+      ? await supabase.rpc('jr2_worker_save_report', { p_company_id: args.p_company_id, p_report: newReport, p_expenses: expensesToSave || [], p_extras: extraWork || [] })
+      : extraWork === undefined
+        ? await supabase.rpc('save_report_atomic', args)
+        : await supabase.rpc('jr2_save_report_with_extras', { ...args, p_extras: extraWork });
     // Do not fall back to separate writes: that would reintroduce partial saves.
     if (error) throw error;
     if (!data?.id) throw new Error('Report save returned no report');
@@ -2430,6 +2463,7 @@ class DBService {
 
     async getSummary(dateFrom?: string, dateTo?: string, sources?: { reports: any[]; projects: any[]; clients: any[]; workers: any[] }): Promise<ReportSummary[]> {
       await this.checkAuthSession();
+      const workerRole = await this.isOperationalWorker();
 
       const [reports, projects, clients, workers] = sources ? [sources.reports, sources.projects, sources.clients, sources.workers] : await Promise.all([
         this.getReports(),
@@ -2438,9 +2472,9 @@ class DBService {
         this.getUsers()
       ]);
 
-      const projectMap = new Map(projects.map((p: any) => [p.id, p]));
-      const clientMap = new Map(clients.map((c: any) => [c.id, c]));
-      const workerMap = new Map(workers.map((w: any) => [w.id, w]));
+      const projectMap = new Map<string, any>(projects.map((p: any) => [p.id, p]));
+      const clientMap = new Map<string, any>(clients.map((c: any) => [c.id, c]));
+      const workerMap = new Map<string, any>(workers.map((w: any) => [w.id, w]));
 
       const fixedEntries = fixedCostEntries(reports);
       const visitEntries = visitCostEntries(reports);
@@ -2589,7 +2623,7 @@ class DBService {
         // Extra hours are separate rows: they add to worked hours without being
         // billed again at the project's ordinary hourly rate.
         (r.extraWork || []).forEach((extra: ExtraWork) => {
-          allocateExtraWork(extra, r.userId).forEach((allocation, index) => {
+          allocateExtraWork(workerRole ? { ...extra, status: 'PENDING' } : extra, r.userId).forEach((allocation, index) => {
             const worker = workerMap.get(allocation.workerId);
             const subcontracted = !!worker?.subcontractorId;
             const cost = allocation.compensation ?? 0;

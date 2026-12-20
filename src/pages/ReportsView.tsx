@@ -311,7 +311,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
     e.preventDefault();
     if (editingId && !authService.can(user, 'update', 'reports')) return;
     const payload = { ...formData, teamTotalHours: globalTotalHours,
-      extraWork: canManageExtraPrices ? formData.extraWork : undefined,
+      extraWork: formData.extraWork,
       completedQuantity: getWorkerCompensation(selectedProject, formData.userId).method === 'PER_UNIT' ? formData.completedQuantity : undefined,
       additionalWorkers: formData.additionalWorkers.map(w => ({
         ...w,
@@ -883,7 +883,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                 <FullWidthField label={t('reports.headerDate')}><input type="date" required value={formData.date} onChange={e => setFormData({ ...formData, date: e.target.value })} className={inputClasses} /></FullWidthField>
                 <div className="md:col-span-2"><FullWidthField label={t('reports.description')}><textarea required rows={2} value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} className={inputClasses} /></FullWidthField></div>
                 <div className="md:col-span-2"><FullWidthField label={t('reports.headerExtraNotes')}><textarea rows={2} value={formData.notes} onChange={e => setFormData({ ...formData, notes: e.target.value })} className={inputClasses} /></FullWidthField></div>
-                {canManageExtraPrices && (formData.activityType === 'work' || formData.extraWork.length > 0) && <div className="md:col-span-2"><ExtraWorkEditor value={formData.extraWork} onChange={extraWork => setFormData(current => ({ ...current, extraWork }))} lang={lang} canPrice workers={allPersonnel.map(person => ({ id: person.id, name: person.name }))} /></div>}
+                {(formData.activityType === 'work' || formData.extraWork.length > 0) && <div className="md:col-span-2"><ExtraWorkEditor value={formData.extraWork} onChange={extraWork => setFormData(current => ({ ...current, extraWork }))} lang={lang} canPrice={canManageExtraPrices} workers={canManageExtraPrices ? allPersonnel.map(person => ({ id: person.id, name: person.name })) : [{ id: user.id, name: user.name }]} /></div>}
                 {user.role === 'admin' && (
                   <div className="hidden">
                   </div>
