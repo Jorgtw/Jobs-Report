@@ -49,4 +49,9 @@ do $$ begin
     where p->>'id'=current_setting('jrtest.project')) then
     raise exception 'unassigned project visible';
   end if;
+  begin
+    perform public.jr2_worker_save_report(current_setting('jrtest.company')::uuid,
+      jsonb_build_object('project_id',current_setting('jrtest.project'),'description','Not assigned'), '[]'::jsonb,'[]'::jsonb);
+    raise exception 'unassigned project write succeeded';
+  exception when insufficient_privilege then null; end;
 end $$;
