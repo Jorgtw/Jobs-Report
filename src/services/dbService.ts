@@ -366,6 +366,11 @@ class DBService {
     // Opzione A (Siloed): La tabella `workers` è la fonte di verità operativa.
     // Ogni record appartiene a una sola azienda via `company_id`.
     if (compId) {
+      if (await this.isOperationalWorker()) {
+        const { data, error } = await supabase.rpc('jr2_worker_directory', { p_company_id: compId });
+        if (error) throw error;
+        return (data || []).map((worker: any) => this.mapSupabaseWorker(worker));
+      }
       const { data, error } = await supabase
         .from('workers')
         .select('*')
