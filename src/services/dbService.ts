@@ -1,6 +1,6 @@
 import { getWorkerCompensation, fixedCostEntries, visitCostEntries, compensationSummary } from './workerCompensation';
 import { allocateExtraWork, type ExtraWork } from './extraWork';
-import { ReportSummary, WorkReport, Client, InternalCommunication, CommTargetType, CommType, CommStatus } from '../types';
+import { ReportSummary, WorkReport, User, Client, InternalCommunication, CommTargetType, CommType, CommStatus } from '../types';
 import { supabase } from './supabase';
 import { canPerformAction, CompanyAction } from '../utils/companyStatePolicy';
 import { calculateFinancials } from './billingEngine';
@@ -359,7 +359,7 @@ class DBService {
     if (error) throw error;
   }
 
-  async getUsers() {
+  async getUsers(): Promise<User[]> {
     const isSA = this.isSuperAdminRole;
     const compId = this.currentCompanyId;
 
