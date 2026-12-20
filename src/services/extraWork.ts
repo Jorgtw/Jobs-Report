@@ -35,3 +35,15 @@ export function extraWorkRevenue(extra: ExtraWork): number {
 export function totalExtraWorkRevenue(extras: ExtraWork[]): number {
   return extras.reduce((cents, extra) => cents + Math.round(extraWorkRevenue(extra) * 100), 0) / 100;
 }
+
+/** Approval requires a description and a complete price, even when it is zero. */
+export function canApproveExtraWork(extra: ExtraWork): boolean {
+  if (!extra.description.trim()) return false;
+  if (extra.pricing === 'HOURLY' && !(typeof extra.hours === 'number' && extra.hours > 0)) return false;
+  try {
+    extraWorkRevenue({ ...extra, status: 'APPROVED' });
+    return true;
+  } catch {
+    return false;
+  }
+}
