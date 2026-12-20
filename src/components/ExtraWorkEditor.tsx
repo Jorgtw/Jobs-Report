@@ -15,13 +15,14 @@ interface Props {
   onChange: (items: ExtraWork[]) => void;
   lang: keyof typeof labels;
   canPrice: boolean;
+  workers: { id: string; name: string }[];
   disabled?: boolean;
 }
 
 const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900';
 const numeric = (value: string): number | undefined => value === '' ? undefined : Number(value);
 
-export function ExtraWorkEditor({ value, onChange, lang, canPrice, disabled = false }: Props) {
+export function ExtraWorkEditor({ value, onChange, lang, canPrice, workers, disabled = false }: Props) {
   const l = labels[lang] || labels.en;
   const edit = (id: string, patch: Partial<ExtraWork>) => onChange(value.map(item =>
     item.id === id ? { ...item, ...patch, status: 'PENDING' } : item
@@ -32,7 +33,7 @@ export function ExtraWorkEditor({ value, onChange, lang, canPrice, disabled = fa
   return <section className="space-y-3 rounded-2xl border border-blue-100 bg-blue-50 p-4">
     <div className="flex items-center justify-between gap-3">
       <h3 className="font-bold text-slate-900">{l.title}</h3>
-      <button type="button" disabled={disabled} onClick={() => onChange([...value, { id: crypto.randomUUID(), description: '', pricing: 'FIXED', status: 'PENDING' }])}
+      <button type="button" disabled={disabled} onClick={() => onChange([...value, { id: crypto.randomUUID(), description: '', pricing: 'FIXED', status: 'PENDING', workers: [] }])}
         className="rounded-lg bg-white px-3 py-2 text-sm font-bold text-blue-700 disabled:opacity-50">{l.add}</button>
     </div>
     {value.map(item => <div key={item.id} className="space-y-3 rounded-xl border border-blue-100 bg-white p-3">
@@ -49,9 +50,22 @@ export function ExtraWorkEditor({ value, onChange, lang, canPrice, disabled = fa
           <option value="FIXED">{l.fixed}</option><option value="HOURLY">{l.hourly}</option>
         </select>
       </label>
-      {item.pricing === 'HOURLY' && <label className="block text-xs font-bold text-slate-700">{l.hours}
-        <input type="number" min="0" step="0.01" disabled={disabled} value={item.hours ?? ''} onChange={e => edit(item.id, { hours: numeric(e.target.value) })} className={input} />
-      </label>}
+      {workers.map(worker => {
+        const entry = item.workers.find(w => w.workerId === worker.id);
+        const setWorker = (patch: { hours?: number; compensation?: number }) => edit(item.id, {
+          workers: item.workers.map(w => w.workerId === worker.id ? { ...w, ...patch } : w)
+        });
+        return <div key={worker.id} className="space-y-2">
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={disabled} checked={!!entry}
+            onChange={e => edit(item.id, { workers: e.target.checked ? [...item.workers, { workerId: worker.id, hours: 0 }] : item.workers.filter(w => w.workerId !== worker.id) })} />{worker.name}</label>
+          {entry && <label className="block text-xs font-bold text-slate-700">{l.hours}
+            <input type="number" min="0" step="0.01" disabled={disabled} value={entry.hours} onChange={e => setWorker({ hours: numeric(e.target.value) ?? 0 })} className={input} />
+          </label>}
+          {entry && canPrice && <label className="block text-xs font-bold text-slate-700">{({ it: 'Compenso extra', en: 'Extra compensation', es: 'Compensación adicional', da: 'Ekstra betaling', pl: 'Dodatkowe wynagrodzenie', tr: 'Ek ödeme' })[lang]}
+            <input type="number" min="0" step="0.01" disabled={disabled} value={entry.compensation ?? ''} onChange={e => setWorker({ compensation: numeric(e.target.value) })} className={input} />
+          </label>}
+        </div>;
+      })}
       {canPrice && <label className="block text-xs font-bold text-slate-700">{item.pricing === 'FIXED' ? l.fixedPrice : l.hourlyPrice}
         <input type="number" min="0" step="0.01" disabled={disabled} value={(item.pricing === 'FIXED' ? item.fixedPrice : item.hourlyPrice) ?? ''}
           onChange={e => edit(item.id, item.pricing === 'FIXED' ? { fixedPrice: numeric(e.target.value) } : { hourlyPrice: numeric(e.target.value) })} className={input} />
