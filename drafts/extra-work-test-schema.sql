@@ -69,12 +69,24 @@ declare
   new_id uuid;
   v_report_id uuid;
   total_hours numeric;
+  v_allowed boolean;
 begin
   if auth.uid() is null or not exists (
     select 1 from public.user_companies uc
     where uc.auth_id=auth.uid() and uc.company_id=p_company_id
       and uc.role in ('admin','supervisor','superadmin')
   ) then raise exception 'Not authorized' using errcode='42501'; end if;
+  if not exists(select 1 from public.companies c where c.id=p_company_id and c.status='active') then
+    raise exception 'Company unavailable' using errcode='42501'; end if;
+  if to_regprocedure('public.can_write_in_current_mode(uuid,text)') is not null then
+    execute 'select public.can_write_in_current_mode($1,$2)' into v_allowed
+      using p_company_id, case when p_report_id is null then 'insert_report' else 'update_report' end;
+    if not coalesce(v_allowed,false) then raise exception 'Report writing unavailable' using errcode='42501'; end if;
+  end if;
+  if p_report_id is null and to_regprocedure('public.can_create_due_to_billing(uuid)') is not null then
+    execute 'select public.can_create_due_to_billing($1)' into v_allowed using p_company_id;
+    if not coalesce(v_allowed,false) then raise exception 'Report creation unavailable' using errcode='42501'; end if;
+  end if;
   if p_extras is not null and jsonb_typeof(p_extras) is distinct from 'array' then
     raise exception 'Invalid extras';
   end if;
