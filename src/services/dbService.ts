@@ -1,4 +1,4 @@
-import { getWorkerCompensation, fixedCostEntries, compensationSummary } from './workerCompensation';
+import { getWorkerCompensation, fixedCostEntries, visitCostEntries, compensationSummary } from './workerCompensation';
 import { ReportSummary, Client, InternalCommunication, CommTargetType, CommType, CommStatus } from '../types';
 import { supabase } from './supabase';
 import { canPerformAction, CompanyAction } from '../utils/companyStatePolicy';
@@ -2429,6 +2429,7 @@ class DBService {
       const workerMap = new Map(workers.map((w: any) => [w.id, w]));
 
       const fixedEntries = fixedCostEntries(reports);
+      const visitEntries = visitCostEntries(reports);
       return reports.filter((r: any) => (!dateFrom || r.date >= dateFrom) && (!dateTo || r.date <= dateTo)).flatMap((r: any) => {
         const project = projectMap.get(r.projectId);
         const client = clientMap.get(project?.clientId);
@@ -2447,10 +2448,12 @@ class DBService {
         // Billing Engine: delega tutto il calcolo al guardrail finanziario
         const terms = getWorkerCompensation(project, r.userId);
         const recognizeFixedCost = fixedEntries.has(r.id + '_main');
+        const recognizeVisitCost = visitEntries.has(r.id + '_main');
         const financials = calculateFinancials({
           compensation: terms,
           completedQuantity: r.completedQuantity,
           recognizeFixedCost,
+          recognizeVisitCost,
           totalHours: r.totalHours || 0,
           overtimeHours: reportOvertimeHours,
           totalExpenses: reportExpenses,
@@ -2464,7 +2467,7 @@ class DBService {
 
         summaries.push({
           id: r.id + '_main',
-          ...compensationSummary(terms, r.completedQuantity, recognizeFixedCost),
+          ...compensationSummary(terms, r.completedQuantity, terms.method === 'PER_VISIT' ? recognizeVisitCost : recognizeFixedCost),
           reportId: r.id,
           date: r.date,
           projectName: project?.name || 'Sconosciuto',
@@ -2511,10 +2514,12 @@ class DBService {
           // Billing Engine per gli AW
           const awTerms = getWorkerCompensation(project, aw.userId);
           const awRecognized = fixedEntries.has(r.id + '_aw_' + idx);
+          const awVisitRecognized = visitEntries.has(r.id + '_aw_' + idx);
           const awFinancials = calculateFinancials({
             compensation: awTerms,
             completedQuantity: aw.completedQuantity,
             recognizeFixedCost: awRecognized,
+            recognizeVisitCost: awVisitRecognized,
             totalHours: aw.totalHours || 0,
             overtimeHours: awOvertimeHours,
             totalExpenses: 0,
@@ -2528,7 +2533,7 @@ class DBService {
 
           summaries.push({
             id: r.id + '_aw_' + idx,
-            ...compensationSummary(awTerms, aw.completedQuantity, awRecognized),
+            ...compensationSummary(awTerms, aw.completedQuantity, awTerms.method === 'PER_VISIT' ? awVisitRecognized : awRecognized),
             reportId: r.id,
             date: r.date,
             projectName: project?.name || 'Sconosciuto',
@@ -2603,3 +2608,4 @@ class DBService {
 }
 
 export const db = new DBService();
+
