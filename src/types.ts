@@ -73,7 +73,7 @@ export interface Client {
   createdAt: number;
 }
 
-export type CompensationMethod = 'HOURLY' | 'PER_UNIT' | 'FIXED_PROJECT';
+export type CompensationMethod = 'HOURLY' | 'PER_UNIT' | 'PER_VISIT' | 'FIXED_PROJECT';
 export interface WorkerCompensation {
   method: CompensationMethod;
   hourlyRate?: number;
@@ -255,3 +255,4 @@ export interface InternalCommunication {
   readReceipts?: { userName: string; readAt: string }[];
   replies?: InternalCommunication[];
 }
+
