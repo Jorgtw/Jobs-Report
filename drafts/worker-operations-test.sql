@@ -55,8 +55,17 @@ end $$;
 
 create function jr2_extra_private.worker_save_report(p_company_id uuid, p_report jsonb, p_expenses jsonb, p_extras jsonb) returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare v_worker uuid := jr2_extra_private.worker_id(p_company_id); v_report jsonb; v_result jsonb; x jsonb; ew jsonb; e jsonb; v_expenses jsonb := '[]'::jsonb;
+declare v_worker uuid := jr2_extra_private.worker_id(p_company_id); v_report jsonb; v_result jsonb; x jsonb; ew jsonb; e jsonb; v_expenses jsonb := '[]'::jsonb; v_allowed boolean;
 begin
+  if to_regprocedure('public.can_write_in_current_mode(uuid,text)') is not null then
+    execute 'select public.can_write_in_current_mode($1,$2)' into v_allowed using p_company_id,'insert_report';
+    if not coalesce(v_allowed,false) then raise exception 'Report writing unavailable' using errcode='42501'; end if;
+  end if;
+  if to_regprocedure('public.can_create_due_to_billing(uuid)') is not null then
+    execute 'select public.can_create_due_to_billing($1)' into v_allowed using p_company_id;
+    if not coalesce(v_allowed,false) then raise exception 'Report creation unavailable' using errcode='42501'; end if;
+  end if;
+
   if jsonb_typeof(p_report) is distinct from 'object' or jsonb_typeof(p_extras) is distinct from 'array'
     or jsonb_array_length(p_extras)>100 or jsonb_typeof(p_expenses) is distinct from 'array' or jsonb_array_length(p_expenses)>100 then
     raise exception 'Invalid report'; end if;
