@@ -54,6 +54,14 @@ const completedActivitiesLabel: Record<string, string> = {
   it: 'Attività svolte', en: 'Completed activities', es: 'Actividades realizadas',
   da: 'Udførte opgaver', pl: 'Wykonane zadania', tr: 'Tamamlanan görevler'
 };
+const customActivityLabels: Record<string, { placeholder: string; add: string }> = {
+  it: { placeholder: 'Attività aggiuntiva per questo intervento', add: 'Aggiungi attività' },
+  en: { placeholder: 'Additional activity for this visit', add: 'Add activity' },
+  es: { placeholder: 'Actividad adicional para esta intervención', add: 'Añadir actividad' },
+  da: { placeholder: 'Ekstra aktivitet for dette besøg', add: 'Tilføj aktivitet' },
+  pl: { placeholder: 'Dodatkowa czynność dla tej wizyty', add: 'Dodaj czynność' },
+  tr: { placeholder: 'Bu ziyaret için ek etkinlik', add: 'Etkinlik ekle' }
+};
 
 interface ReportsViewProps {
   user: User;
@@ -79,6 +87,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
   const canManageExtraPrices = ['admin', 'supervisor', 'superadmin'].includes((user.role || '').toLowerCase());
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [customActivity, setCustomActivity] = useState('');
 
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [upgradeFeature, setUpgradeFeature] = useState<'communications' | 'compliance' | 'generic'>('generic');
@@ -163,6 +172,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
   }, [searchParams, setSearchParams, projects]);
 
   const handleNewReport = () => {
+    setCustomActivity('');
     setEditingId(null);
     setFormData({
       completedQuantity: undefined,
@@ -328,6 +338,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
   };
 
   const handleEdit = (r: WorkReport) => {
+    setCustomActivity('');
     setEditingId(r.id);
     setFormData({
       completedQuantity: r.completedQuantity,
@@ -363,6 +374,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
   };
 
   const handleDuplicate = (r: WorkReport) => {
+    setCustomActivity('');
     setEditingId(null);
 
     // Check if the current logged-in user is one of the additional workers in the copied report
@@ -864,13 +876,20 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                     {projects.filter(p => { if (editingId && p.id === reports.find(r => r.id === editingId)?.projectId) return true; if (!editingId && p.status !== 'active') return false; if (formData.activityType !== 'work') return p.isInternal; if (p.isInternal) return false; if (authService.canAccessAdmin(user)) return true; return canUserAccessProject(p, user.id); }).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                 </FullWidthField>
-                {formData.activityType === 'work' && selectedProject && ((selectedProject.checklist?.length || 0) > 0 || formData.completedActivities.length > 0) && (
+                {formData.activityType === 'work' && selectedProject && (
                   <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <p className="text-sm font-bold text-slate-700">{completedActivitiesLabel[lang] || completedActivitiesLabel.en}</p>
                     <div className="mt-2 space-y-2 text-sm text-slate-600">
                       {(selectedProject.checklist || []).map(item => <label key={item.id} className="flex items-start gap-2"><input type="checkbox" checked={formData.completedActivities.some(activity => activity.id === item.id)} onChange={() => setFormData(current => ({ ...current, completedActivities: toggleReportActivity(current.completedActivities, item) }))} /><span>{formData.completedActivities.find(activity => activity.id === item.id)?.text ?? item.text}</span></label>)}
                       {formData.completedActivities.filter(activity => !(selectedProject.checklist || []).some(item => item.id === activity.id)).map(activity => <label key={activity.id} className="flex items-start gap-2"><input type="checkbox" checked onChange={() => setFormData(current => ({ ...current, completedActivities: current.completedActivities.filter(item => item.id !== activity.id) }))} /><span>{activity.text}</span></label>)}
                     </div>
+                    <div className="mt-3 flex gap-2"><input className={inputClasses} value={customActivity} maxLength={500} placeholder={(customActivityLabels[lang] || customActivityLabels.en).placeholder} onChange={event => setCustomActivity(event.target.value)} />
+                      <button type="button" className="rounded-lg bg-white px-3 py-2 text-sm font-bold text-blue-700 disabled:opacity-50" disabled={!customActivity.trim()} onClick={() => {
+                        const text = customActivity.trim();
+                        if (!text) return;
+                        setFormData(current => ({ ...current, completedActivities: [...current.completedActivities, { id: crypto.randomUUID(), text }] }));
+                        setCustomActivity('');
+                      }}>{(customActivityLabels[lang] || customActivityLabels.en).add}</button></div>
                   </div>
                 )}
                 {user.role === 'admin' && (
