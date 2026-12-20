@@ -24,13 +24,31 @@ export function fixedCostEntries(reports: WorkReport[]): Set<string> {
   return entries;
 }
 
+// A visit is one report. Repeated appearances of the same worker in that
+// report must never produce more than one visit payment.
+export function visitCostEntries(reports: WorkReport[]): Set<string> {
+  const entries = new Set<string>();
+  for (const report of reports) {
+    if (report.activityType === 'sickness' || report.activityType === 'holiday') continue;
+    const seen = new Set<string>();
+    const workers = [report.userId, ...(report.additionalWorkers || []).map(w => w.userId)];
+    workers.forEach((workerId, index) => {
+      if (!workerId || seen.has(workerId)) return;
+      seen.add(workerId);
+      entries.add(index === 0 ? report.id + '_main' : report.id + '_aw_' + (index - 1));
+    });
+  }
+  return entries;
+}
+
 export function compensationSummary(terms: WorkerCompensation, quantity: number | undefined, recognized: boolean) {
   return {
     compensationMethod: terms.method,
     completedQuantity: terms.method === 'PER_UNIT' ? quantity || 0 : undefined,
     unitRate: terms.method === 'PER_UNIT' ? terms.unitRate : undefined,
     unitName: terms.method === 'PER_UNIT' ? terms.unitName : undefined,
-    fixedAmount: terms.method === 'FIXED_PROJECT' ? terms.fixedAmount : undefined,
-    fixedCostRecognized: terms.method === 'FIXED_PROJECT' && recognized
+    fixedAmount: terms.method === 'FIXED_PROJECT' || terms.method === 'PER_VISIT' ? terms.fixedAmount : undefined,
+    fixedCostRecognized: (terms.method === 'FIXED_PROJECT' || terms.method === 'PER_VISIT') && recognized
   };
 }
+
