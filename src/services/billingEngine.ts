@@ -4,6 +4,7 @@ export interface BillingInput {
   compensation?: WorkerCompensation;
   completedQuantity?: number;
   recognizeFixedCost?: boolean;
+  recognizeVisitCost?: boolean;
   totalHours: number;
   overtimeHours: number;
   totalExpenses: number;
@@ -45,6 +46,8 @@ export function calculateFinancials(input: BillingInput): Financials {
   // Expenses and customer revenue remain independent.
   const cost = terms?.method === 'PER_UNIT'
     ? nonNegative(input.completedQuantity) * nonNegative(terms.unitRate)
+    : terms?.method === 'PER_VISIT'
+      ? (input.recognizeVisitCost ? nonNegative(terms.fixedAmount) : 0)
     : terms?.method === 'FIXED_PROJECT'
       ? (input.recognizeFixedCost ? nonNegative(terms.fixedAmount) : 0)
       : (ordinaryHours * input.hourlyCost) + (input.overtimeHours * input.overtimeCost) + input.extraCost;
@@ -68,3 +71,4 @@ export function calculateFinancials(input: BillingInput): Financials {
     margin
   };
 }
+
