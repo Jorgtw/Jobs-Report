@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { extraWorkRevenue, totalExtraWorkRevenue, type ExtraWork } from '../src/services/extraWork';
+import { canApproveExtraWork, extraWorkRevenue, totalExtraWorkRevenue, type ExtraWork } from '../src/services/extraWork';
 
 const fixed: ExtraWork = { id: 'one', description: 'Pulizia vetri', pricing: 'FIXED', status: 'APPROVED', fixedPrice: 350 };
 const hourly: ExtraWork = { id: 'two', description: 'Pulizia extra', pricing: 'HOURLY', status: 'APPROVED', hours: 2.5, hourlyPrice: 200 };
@@ -17,5 +17,12 @@ describe('extra work revenue', () => {
     assert.throws(() => extraWorkRevenue({ ...fixed, fixedPrice: -1 }));
     assert.throws(() => extraWorkRevenue({ ...hourly, hours: Number.NaN }));
     assert.throws(() => extraWorkRevenue({ ...hourly, hourlyPrice: undefined }));
+  });
+  it('only allows approval of described work with a complete price', () => {
+    assert.equal(canApproveExtraWork(fixed), true);
+    assert.equal(canApproveExtraWork({ ...fixed, fixedPrice: 0 }), true);
+    assert.equal(canApproveExtraWork({ ...fixed, description: ' ' }), false);
+    assert.equal(canApproveExtraWork({ ...hourly, hours: 0 }), false);
+    assert.equal(canApproveExtraWork({ ...hourly, hourlyPrice: undefined }), false);
   });
 });
