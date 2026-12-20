@@ -1,5 +1,10 @@
 import type { Project, WorkReport, WorkerCompensation } from '../types';
 
+export function visitMethodLabel(language: string): string {
+  const labels: Record<string, string> = { it: 'Per intervento', en: 'Per visit', es: 'Por intervención', da: 'Pr. besøg', pl: 'Za wizytę', tr: 'İş başına' };
+  return labels[language] || labels.en;
+}
+
 export function getWorkerCompensation(project: Pick<Project, 'workerCompensations'> | undefined, workerId: string): WorkerCompensation {
   return project?.workerCompensations?.[workerId] || { method: 'HOURLY' };
 }
