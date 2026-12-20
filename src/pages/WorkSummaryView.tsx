@@ -29,6 +29,15 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
   const { data: clients = [] } = useClients(user?.companyId ?? undefined, user?.id);
   const { lang, t } = useTranslation();
   const perVisitLabel: Record<string, string> = { it: 'Per intervento', en: 'Per visit', es: 'Por intervención', da: 'Pr. besøg', pl: 'Za wizytę', tr: 'İş başına' };
+  const extraLabels: Record<string, { title: string; pending: string; approved: string; cost: string; price: string; undecided: string }> = {
+    it: { title: 'Lavori extra', pending: 'Da verificare', approved: 'Approvato', cost: 'Compenso', price: 'Prezzo cliente', undecided: 'Compenso da stabilire' },
+    en: { title: 'Extra work', pending: 'To review', approved: 'Approved', cost: 'Pay', price: 'Customer price', undecided: 'Pay to be decided' },
+    es: { title: 'Trabajos adicionales', pending: 'Por revisar', approved: 'Aprobado', cost: 'Compensación', price: 'Precio al cliente', undecided: 'Compensación por decidir' },
+    da: { title: 'Ekstra arbejde', pending: 'Til gennemgang', approved: 'Godkendt', cost: 'Betaling', price: 'Kundepris', undecided: 'Betaling ikke fastlagt' },
+    pl: { title: 'Prace dodatkowe', pending: 'Do sprawdzenia', approved: 'Zatwierdzone', cost: 'Wynagrodzenie', price: 'Cena dla klienta', undecided: 'Wynagrodzenie do ustalenia' },
+    tr: { title: 'Ek işler', pending: 'İncelenecek', approved: 'Onaylandı', cost: 'Ödeme', price: 'Müşteri fiyatı', undecided: 'Ödeme belirlenecek' }
+  };
+  const extraText = extraLabels[lang] || extraLabels.en;
 
   const { data: rawSummary = [] } = useSummary(user?.companyId ?? undefined, user?.id);
   const { data: projects = [] } = useProjects(user?.companyId ?? undefined, user?.id);
@@ -85,7 +94,7 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
 
   const compensationGroups = useMemo(() => {
     const groups = new Map<string, { key: string; projectName: string; userName: string; method: string; hours: number; quantity: number; unitName?: string; unitRate?: number; cost: number }>();
-    filteredData.forEach(row => {
+    filteredData.filter(row => !row.isExtraWork).forEach(row => {
       const key = JSON.stringify([row.projectId, row.userId, row.compensationMethod || 'HOURLY', row.unitRate, row.unitName]);
       const group = groups.get(key) || { key, projectName: row.projectName, userName: row.userName, method: row.compensationMethod || 'HOURLY', hours: 0, quantity: 0, unitRate: row.unitRate, unitName: row.unitName, cost: 0 };
       group.hours += row.totalHours || 0;
@@ -105,6 +114,8 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
           name: row.projectName,
           clientName: row.clientName,
           hours: 0,
+          baseHours: 0,
+          extraRevenue: 0,
           totalCost: 0,
           totalExpenses: 0,
           revenue: 0,
@@ -114,18 +125,21 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
       }
       const group = grouped.get(row.projectId);
       group.hours += row.totalHours || 0;
+      if (row.isExtraWork) group.extraRevenue += row.revenue || 0;
+      else group.baseHours += row.totalHours || 0;
       group.totalCost += (row.personnelCost || 0) + (row.subcontractorCost || 0) + (row.totalExpenses || 0);
       group.totalExpenses += row.totalExpenses || 0;
     });
 
     Array.from(grouped.values()).forEach(group => {
       const p = projects.find(proj => proj.id === group.id);
-      if (p && !p.isInternal && p.sellingPrice != null && p.sellingPrice > 0) {
+      if (p && !p.isInternal) {
         if (p.financialAgreement === 'fixed') {
-          group.revenue = p.sellingPrice;
+          group.revenue = Number(p.sellingPrice) || 0;
         } else {
-          group.revenue = group.hours * p.sellingPrice;
+          group.revenue = group.baseHours * (Number(p.sellingPrice) || 0);
         }
+        group.revenue += group.extraRevenue;
         group.margin = group.revenue - group.totalCost;
       } else {
         group.revenue = 0;
@@ -200,7 +214,7 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
         companyName: user.companyName || 'Azienda',
         generatedBy: user.name || 'Operatore',
         filtersApplied: activeFilters,
-        includeEconomicData: user.role?.toLowerCase() === 'superadmin' || user.role?.toLowerCase() === 'admin',
+        includeEconomicData: ['superadmin', 'admin', 'supervisor'].includes(user.role?.toLowerCase() || ''),
         projectsPricing,
         lang: lang as any
       };
@@ -211,6 +225,7 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
         await WorkSummaryExportService.exportToPdf(exportData, config);
       } else {
         const { WorkerCompensationReport } = await import('../services/export/templates/WorkerCompensationReport');
+        const { ExtraWorkReport } = await import('../services/export/templates/ExtraWorkReport');
         const { ProfessionalReportEngine } = await import('../services/export/ReportEngine');
         const { DashboardCommesse } = await import('../services/export/templates/DashboardCommesse');
         const { EmployeeSummaryReport } = await import('../services/export/templates/EmployeeSummaryReport');
@@ -224,6 +239,7 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
         engine.registerTemplate('dashboard', new DashboardCommesse());
         engine.registerTemplate('emp_summary', new EmployeeSummaryReport());
         if (config.includeEconomicData) engine.registerTemplate('compensation', new WorkerCompensationReport());
+        if (config.includeEconomicData) engine.registerTemplate('extra_work', new ExtraWorkReport());
         engine.registerTemplate('external_costs', new ExternalCostsReport());
         engine.registerTemplate('customer', new CustomerWorkReport());
         engine.registerTemplate('monthly', new EmployeeMonthlyReport());
@@ -480,6 +496,18 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
           <span className={`text-xl font-bold ${totals.margin >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{formatCurrency(totals.margin)}</span>
         </div>
       </div>
+
+      {filteredData.some(row => row.isExtraWork) && <section className="bg-amber-50 rounded-2xl border border-amber-200 p-4 overflow-x-auto">
+        <h2 className="font-bold mb-2">{extraText.title}</h2>
+        {filteredData.some(row => row.isExtraWork && row.extraCompensationUndecided) && <p className="text-sm text-amber-900 mb-2">{extraText.undecided}: {t('reports.summaryTotalGeneral')} / {t('reports.valueCostDiff')} *</p>}
+        <table className="w-full text-sm"><thead><tr>{[t('reports.headerDate'), t('common.projects'), t('common.personnel'), t('reports.description'), t('reports.statusLabel'), t('reports.totalHoursLabel'), extraText.price, extraText.cost].map(h => <th key={h} className="p-2 text-left">{h}</th>)}</tr></thead>
+          <tbody>{filteredData.filter(row => row.isExtraWork).map(row => <tr key={row.id} className="border-t border-amber-200">
+            <td className="p-2">{row.date}</td><td className="p-2">{row.projectName}</td><td className="p-2">{row.userName}</td><td className="p-2">{row.description}</td>
+            <td className="p-2">{row.extraWorkStatus === 'APPROVED' ? extraText.approved : extraText.pending}</td><td className="p-2">{row.totalHours}</td>
+            <td className="p-2">{row.extraWorkStatus === 'APPROVED' ? formatCurrency(row.revenue) : '—'}</td><td className="p-2">{row.extraCompensationUndecided ? `${extraText.undecided} *` : formatCurrency(row.cost)}</td>
+          </tr>)}</tbody>
+        </table>
+      </section>}
 
       {filteredData.some(r => r.compensationMethod && r.compensationMethod !== 'HOURLY') && (
         <section className="bg-white rounded-2xl border p-4 overflow-x-auto">

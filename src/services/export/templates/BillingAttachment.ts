@@ -30,6 +30,7 @@ export class BillingAttachment implements ReportTemplate {
 
     const eligibleSummaries = data.summaries.filter(r => {
       if (r.projectId !== targetProjectId) return false;
+      if (r.isExtraWork && r.extraWorkStatus !== 'APPROVED') return false;
       const status = r.invoiceStatus || 'Pending';
       if (status === 'NonBillable' || status === 'Pending') {
         return false;
@@ -142,7 +143,7 @@ export class BillingAttachment implements ReportTemplate {
       applyDataStyle(userCell, 'left');
 
       const descCell = row.getCell(3);
-      descCell.value = r.description || t.genericIntervention;
+      descCell.value = r.isExtraWork ? `Extra: ${r.description || t.genericIntervention}` : r.description || t.genericIntervention;
       applyDataStyle(descCell, 'left');
 
       const hoursCell = row.getCell(4);
@@ -157,7 +158,9 @@ export class BillingAttachment implements ReportTemplate {
       matCell.numFmt = ReportStyles.currencyFormat;
 
       let rowAmount = billedMaterials;
-      if (project?.financialAgreement === 'hourly') {
+      if (r.isExtraWork) {
+        rowAmount += r.revenue || 0;
+      } else if (project?.financialAgreement === 'hourly') {
         rowAmount += (r.totalHours || 0) * hourlyRate;
       }
 
@@ -213,7 +216,7 @@ export class BillingAttachment implements ReportTemplate {
     // Totale Importo (F)
     const totAmtCell = sheet.getCell(`F${currentRow}`);
     if (project?.financialAgreement === 'fixed') {
-      totAmtCell.value = hourlyRate; // Fixed contract selling price
+      totAmtCell.value = { formula: `${hourlyRate}+SUM(F${firstDataRow}:F${lastDataRow})` } as any;
     } else if (firstDataRow <= lastDataRow) {
       totAmtCell.value = { formula: `SUM(F${firstDataRow}:F${lastDataRow})` } as any;
     } else {
@@ -234,3 +237,4 @@ export class BillingAttachment implements ReportTemplate {
     noteCell.font = { name: 'Arial', size: 9, italic: true };
   }
 }
+

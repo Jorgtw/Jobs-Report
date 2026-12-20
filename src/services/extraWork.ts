@@ -1,6 +1,23 @@
 export type ExtraWorkPricing = 'FIXED' | 'HOURLY';
 export type ExtraWorkStatus = 'PENDING' | 'APPROVED';
 
+export function extraWorkLabel(language?: string): string {
+  const labels: Record<string, string> = { it: 'Lavori extra', en: 'Extra work', es: 'Trabajos adicionales', da: 'Ekstra arbejde', pl: 'Prace dodatkowe', tr: 'Ek işler' };
+  return labels[language || 'it'] || labels.en;
+}
+
+export function extraCostUndecidedLabel(language?: string): string {
+  const labels: Record<string, string> = {
+    it: 'Alcuni compensi per lavori extra non sono stati stabiliti: costi e margini sono parziali.',
+    en: 'Some extra-work pay is undecided: costs and margins are incomplete.',
+    es: 'Algunas compensaciones adicionales no están definidas: costes y márgenes son parciales.',
+    da: 'Nogle betalinger for ekstra arbejde er ikke fastlagt: omkostninger og avance er ufuldstændige.',
+    pl: 'Część wynagrodzeń za prace dodatkowe nie jest ustalona: koszty i marże są niepełne.',
+    tr: 'Bazı ek iş ödemeleri belirlenmedi: maliyetler ve kârlar eksiktir.'
+  };
+  return labels[language || 'it'] || labels.en;
+}
+
 export interface ExtraWorkWorker {
   workerId: string;
   hours: number;
@@ -56,6 +73,34 @@ export function extraWorkCompensation(extra: ExtraWork): number {
 
 export function totalExtraWorkRevenue(extras: ExtraWork[]): number {
   return extras.reduce((cents, extra) => cents + Math.round(extraWorkRevenue(extra) * 100), 0) / 100;
+}
+
+export interface ExtraWorkAllocation {
+  workerId: string;
+  hours: number;
+  revenue: number;
+  compensation?: number;
+}
+
+/** Allocations sum to the approved extra revenue, including fractional cents. */
+export function allocateExtraWork(extra: ExtraWork, fallbackWorkerId: string): ExtraWorkAllocation[] {
+  extraWorkHours(extra);
+  const workers = extra.workers.length ? extra.workers : [{ workerId: fallbackWorkerId, hours: 0 }];
+  const revenueCents = Math.round(extraWorkRevenue(extra) * 100);
+  let cumulativeHours = 0;
+  let allocatedCents = 0;
+  return workers.map((worker, index) => {
+    let cents = 0;
+    if (extra.status === 'APPROVED' && extra.pricing === 'FIXED') {
+      cents = index === 0 ? revenueCents : 0;
+    } else if (extra.status === 'APPROVED' && extra.pricing === 'HOURLY') {
+      cumulativeHours += worker.hours;
+      const cumulativeCents = index === workers.length - 1 ? revenueCents : Math.round(cumulativeHours * Math.round(amount(extra.hourlyPrice, 'hourly price') * 100));
+      cents = cumulativeCents - allocatedCents;
+      allocatedCents = cumulativeCents;
+    }
+    return { workerId: worker.workerId, hours: worker.hours, revenue: cents / 100, compensation: 'compensation' in worker ? worker.compensation : undefined };
+  });
 }
 
 /** Approval requires a description and a complete price, even when it is zero. */

@@ -1,4 +1,5 @@
 import * as ExcelJS from 'exceljs';
+import { extraWorkLabel } from '../../extraWork';
 import { ReportData, ReportTemplate } from '../ReportEngine';
 import { getCatalogT } from '../i18n-catalog';
 import { applyHeaderStyle, applySubHeaderStyle, applyTableHeaderStyle, applyDataStyle, ReportStyles } from '../utils/formatters';
@@ -36,18 +37,19 @@ export class EmployeeSummaryReport implements ReportTemplate {
       { width: 16 }, // Ore festive (D)
       { width: 16 }, // Ore notturne (E)
       { width: 16 }, // Totale ore (F)
-      { width: 22 }  // Costo personale (G)
+      { width: 22 }, // Costo personale (G)
+      { width: 18 }  // Ore lavori extra (H)
     ];
 
     // Riga 1: Titolo
-    sheet.mergeCells('A1:G1');
+    sheet.mergeCells('A1:H1');
     const titleCell = sheet.getCell('A1');
     titleCell.value = t.empSummaryTitle;
     applyHeaderStyle(titleCell);
     sheet.getRow(1).height = 30;
 
     // Riga 2: Sottotitolo
-    sheet.mergeCells('A2:G2');
+    sheet.mergeCells('A2:H2');
     const subTitleCell = sheet.getCell('A2');
 
     const dateRange = (data.filters?.startDate && data.filters?.endDate)
@@ -64,7 +66,7 @@ export class EmployeeSummaryReport implements ReportTemplate {
     sheet.getRow(3).height = 10;
 
     // Riga 4: Intestazioni Tabella
-    const headers = t.empSummaryHeaders;
+    const headers = [...t.empSummaryHeaders, extraWorkLabel(data.language)];
     const headerRowIdx = 4;
     headers.forEach((h, i) => {
       const cell = sheet.getCell(headerRowIdx, i + 1);
@@ -82,6 +84,7 @@ export class EmployeeSummaryReport implements ReportTemplate {
       nightHours: number;
       totalHours: number;
       personnelCost: number;
+      extraWorkHours: number;
     }>();
 
     for (const r of data.summaries) {
@@ -99,7 +102,8 @@ export class EmployeeSummaryReport implements ReportTemplate {
           festiveHours: 0,
           nightHours: 0,
           totalHours: 0,
-          personnelCost: 0
+          personnelCost: 0,
+          extraWorkHours: 0
         });
       }
 
@@ -108,13 +112,14 @@ export class EmployeeSummaryReport implements ReportTemplate {
       const festive = r.festiveHours || 0;
       const night = r.nightHours || 0;
       const tot = r.totalHours || 0;
-      const ord = Math.max(0, tot - extra - festive - night);
+      const ord = r.isExtraWork ? 0 : Math.max(0, tot - extra - festive - night);
 
       item.ordHours += ord;
       item.extraHours += extra;
       item.festiveHours += festive;
       item.nightHours += night;
       item.totalHours += tot;
+      item.extraWorkHours += r.isExtraWork ? tot : 0;
       item.personnelCost += (r.personnelCost || 0);
     }
 
@@ -170,6 +175,11 @@ export class EmployeeSummaryReport implements ReportTemplate {
       applyDataStyle(costCell, 'center');
       costCell.numFmt = ReportStyles.currencyFormat;
 
+      const extraWorkCell = row.getCell(8);
+      extraWorkCell.value = Math.round(w.extraWorkHours * 10) / 10;
+      applyDataStyle(extraWorkCell, 'center');
+      extraWorkCell.numFmt = '0.0 "h"';
+
       sheet.getRow(currentRow).height = 20;
       currentRow++;
     }
@@ -187,7 +197,7 @@ export class EmployeeSummaryReport implements ReportTemplate {
     labelCell.alignment = { vertical: 'middle', horizontal: 'left' };
     labelCell.border = ReportStyles.borders.standard;
 
-    const cols = ['B', 'C', 'D', 'E', 'F', 'G'];
+    const cols = ['B', 'C', 'D', 'E', 'F', 'G', 'H'];
     cols.forEach((colLetter, idx) => {
       const cell = totRow.getCell(idx + 2);
       if (firstDataRow <= lastDataRow) {
@@ -207,3 +217,4 @@ export class EmployeeSummaryReport implements ReportTemplate {
     });
   }
 }
+

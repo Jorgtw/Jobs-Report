@@ -166,6 +166,7 @@ export interface WorkReport {
   description: string;
   notes: string;
   completedActivities?: { id: string; text: string }[];
+  extraWork?: import('./services/extraWork').ExtraWork[];
   expenses: Expense[];
   additionalWorkers: AdditionalWorker[];
   activityType?: 'work' | 'sickness' | 'holiday' | 'internal';
@@ -178,6 +179,9 @@ export interface WorkReport {
 }
 
 export interface ReportSummary {
+  isExtraWork?: boolean;
+  extraWorkStatus?: 'PENDING' | 'APPROVED';
+  extraCompensationUndecided?: boolean;
   compensationMethod?: CompensationMethod;
   completedQuantity?: number;
   unitRate?: number;

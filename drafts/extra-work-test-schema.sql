@@ -123,3 +123,19 @@ begin
 end $$;
 revoke all on function public.jr2_save_report_with_extras(uuid,uuid,jsonb,jsonb,jsonb,jsonb) from public, anon;
 grant execute on function public.jr2_save_report_with_extras(uuid,uuid,jsonb,jsonb,jsonb,jsonb) to authenticated;
+
+-- Keep the elevated implementation out of the exposed REST schema. The public
+-- entry point runs with caller permissions; the private function still checks
+-- the user's company and role before doing any work.
+create schema jr2_extra_private;
+revoke all on schema jr2_extra_private from public, anon, authenticated;
+grant usage on schema jr2_extra_private to authenticated;
+alter function public.jr2_save_report_with_extras(uuid,uuid,jsonb,jsonb,jsonb,jsonb) set schema jr2_extra_private;
+create function public.jr2_save_report_with_extras(
+  p_report_id uuid, p_company_id uuid, p_report jsonb,
+  p_expenses jsonb, p_workers jsonb, p_extras jsonb
+) returns jsonb language sql security invoker set search_path = public, pg_temp as $$
+  select jr2_extra_private.jr2_save_report_with_extras(p_report_id,p_company_id,p_report,p_expenses,p_workers,p_extras)
+$$;
+revoke all on function public.jr2_save_report_with_extras(uuid,uuid,jsonb,jsonb,jsonb,jsonb) from public, anon;
+grant execute on function public.jr2_save_report_with_extras(uuid,uuid,jsonb,jsonb,jsonb,jsonb) to authenticated;

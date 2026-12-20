@@ -3,12 +3,17 @@ import type { WorkSession } from './export/ReportBuilder';
 
 export const summaryToWorkSession = (s: ReportSummary & { materialsCost?: number }): WorkSession => ({
   date: s.date,
+  reportId: s.reportId,
   projectId: s.projectId,
   clientName: s.clientName || '',
   projectName: s.projectName || '',
   workerName: s.userName || '',
-  description: s.description || '',
-  ordinaryHours: Math.max(0, (s.totalHours || 0) - (s.overtimeHours || 0) - (s.festiveHours || 0) - (s.nightHours || 0)),
+  description: s.isExtraWork ? `Extra: ${s.description || ''}` : s.description || '',
+  isExtraWork: !!s.isExtraWork,
+  extraWorkStatus: s.extraWorkStatus,
+  extraCompensationUndecided: s.extraCompensationUndecided,
+  extraWorkHours: s.isExtraWork ? s.totalHours || 0 : 0,
+  ordinaryHours: s.isExtraWork ? 0 : Math.max(0, (s.totalHours || 0) - (s.overtimeHours || 0) - (s.festiveHours || 0) - (s.nightHours || 0)),
   extraHours: s.overtimeHours || 0,
   nightHours: s.nightHours || 0,
   holidayHours: s.festiveHours || 0,
@@ -24,3 +29,4 @@ export const summaryToWorkSession = (s: ReportSummary & { materialsCost?: number
   expenses: s.totalExpenses || 0,
   revenue: s.revenue || 0
 });
+

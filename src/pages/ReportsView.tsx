@@ -1,6 +1,8 @@
 import { getWorkerCompensation } from '../services/workerCompensation';
 import { reportWorkText, toggleReportActivity, type ReportActivity } from '../utils/reportActivities';
 import { CompletedQuantityField } from '../components/CompletedQuantityField';
+import { ExtraWorkEditor } from '../components/ExtraWorkEditor';
+import type { ExtraWork } from '../services/extraWork';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 // Triggering Vercel rebuild for professional email flow restoration - 2026-05-15
@@ -74,6 +76,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
   const { data: clients = [] } = useClients(user?.companyId ?? undefined, user?.id);
   const { data: allPersonnel = [] } = useUsers(user?.companyId ?? undefined, user?.id);
   const personnel = useMemo(() => allPersonnel.filter(usr => usr.status === 'active'), [allPersonnel]);
+  const canManageExtraPrices = ['admin', 'supervisor', 'superadmin'].includes((user.role || '').toLowerCase());
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -143,6 +146,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
     description: '',
     notes: '',
     completedActivities: [] as ReportActivity[],
+    extraWork: [] as ExtraWork[],
     expenses: [] as Expense[],
     additionalWorkers: [] as AdditionalWorker[],
     activityType: 'work' as 'work' | 'sickness' | 'holiday' | 'internal'
@@ -175,6 +179,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
       description: '',
       notes: '',
       completedActivities: [],
+      extraWork: [],
       expenses: [],
       additionalWorkers: [],
       activityType: 'work'
@@ -300,12 +305,13 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
   }, [selectedProject, personnel]);
 
   const currentHelpersTotalHours = formData.additionalWorkers.reduce((sum, aw) => sum + (aw.manualTotalHours !== undefined ? aw.manualTotalHours : db.calculateTotalHours(aw.startTime, aw.endTime, aw.breakHours)), 0);
-  const globalTotalHours = currentMainWorkerHours + currentHelpersTotalHours;
+  const globalTotalHours = currentMainWorkerHours + currentHelpersTotalHours + formData.extraWork.reduce((sum, extra) => sum + extra.workers.reduce((workerSum, worker) => workerSum + (Number(worker.hours) || 0), 0), 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (editingId && !authService.can(user, 'update', 'reports')) return;
     const payload = { ...formData, teamTotalHours: globalTotalHours,
+      extraWork: canManageExtraPrices ? formData.extraWork : undefined,
       completedQuantity: getWorkerCompensation(selectedProject, formData.userId).method === 'PER_UNIT' ? formData.completedQuantity : undefined,
       additionalWorkers: formData.additionalWorkers.map(w => ({
         ...w,
@@ -338,6 +344,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
       description: r.description,
       notes: r.notes || '',
       completedActivities: [...(r.completedActivities || [])],
+      extraWork: (r.extraWork || []).map(extra => ({ ...extra, workers: extra.workers.map(worker => ({ ...worker })) })),
       expenses: [...(r.expenses || [])],
       additionalWorkers: [...(r.additionalWorkers || [])],
       activityType: r.activityType || 'work'
@@ -454,6 +461,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
       description: r.description,
       notes: r.notes || '',
       completedActivities: [],
+      extraWork: [],
       expenses: [...(r.expenses || []).map(e => ({ ...e, id: '' }))],
       additionalWorkers: newAdditionalWorkers.map(w => ({ ...w, completedQuantity: undefined })),
       activityType: r.activityType || 'work'
@@ -875,6 +883,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                 <FullWidthField label={t('reports.headerDate')}><input type="date" required value={formData.date} onChange={e => setFormData({ ...formData, date: e.target.value })} className={inputClasses} /></FullWidthField>
                 <div className="md:col-span-2"><FullWidthField label={t('reports.description')}><textarea required rows={2} value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} className={inputClasses} /></FullWidthField></div>
                 <div className="md:col-span-2"><FullWidthField label={t('reports.headerExtraNotes')}><textarea rows={2} value={formData.notes} onChange={e => setFormData({ ...formData, notes: e.target.value })} className={inputClasses} /></FullWidthField></div>
+                {canManageExtraPrices && (formData.activityType === 'work' || formData.extraWork.length > 0) && <div className="md:col-span-2"><ExtraWorkEditor value={formData.extraWork} onChange={extraWork => setFormData(current => ({ ...current, extraWork }))} lang={lang} canPrice workers={allPersonnel.map(person => ({ id: person.id, name: person.name }))} /></div>}
                 {user.role === 'admin' && (
                   <div className="hidden">
                   </div>
@@ -983,3 +992,4 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
 };
 
 export default ReportsView;
+

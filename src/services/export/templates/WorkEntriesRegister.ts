@@ -1,4 +1,5 @@
 import * as ExcelJS from 'exceljs';
+import { extraWorkLabel } from '../../extraWork';
 import { ReportData, ReportTemplate } from '../ReportEngine';
 import { getCatalogT } from '../i18n-catalog';
 import { getISOWeek, parseDateSafe } from '../utils/dateUtils';
@@ -29,7 +30,7 @@ export class WorkEntriesRegister implements ReportTemplate {
     });
 
     // Riga 1: Titolo
-    sheet.mergeCells('A1:V1');
+    sheet.mergeCells('A1:W1');
     const titleCell = sheet.getCell('A1');
     titleCell.value = t.entriesTitle;
     titleCell.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -38,7 +39,7 @@ export class WorkEntriesRegister implements ReportTemplate {
     sheet.getRow(1).height = 30;
 
     // Riga 2: Sottotitolo (uso interno)
-    sheet.mergeCells('A2:V2');
+    sheet.mergeCells('A2:W2');
     const subTitleCell = sheet.getCell('A2');
     subTitleCell.value = `${t.internalUseOnly}  |  ${t.companyPrefix}${data.companyName}  |  ${t.generatedPrefix}${new Date().toLocaleDateString()}`;
     subTitleCell.font = { name: 'Arial', size: 10, italic: true, color: { argb: 'FFFFFFFF' } };
@@ -95,7 +96,7 @@ export class WorkEntriesRegister implements ReportTemplate {
       const festiveHours = r.festiveHours || 0;
       const nightHours = r.nightHours || 0;
       const totalHours = r.totalHours || 0;
-      const ordHours = Math.max(0, totalHours - extraHours - festiveHours - nightHours);
+      const ordHours = r.isExtraWork ? 0 : Math.max(0, totalHours - extraHours - festiveHours - nightHours);
 
       const additionalWorkersText = ''; // L'AW è già splittato come summary separato in dbService.ts
 
@@ -118,7 +119,7 @@ export class WorkEntriesRegister implements ReportTemplate {
         festiveHours,                                // 11. Festive
         clientName,                                  // 12. Cliente
         r.projectName || '',                         // 13. Progetto
-        r.description || '',                         // 14. Descrizione
+        r.isExtraWork ? `Extra: ${r.description || ''}` : r.description || '', // 14. Descrizione
         r.activityType || 'work',                    // 15. Tipo Intervento
         workerName,                                  // 16. Dipendente
         additionalWorkersText,                       // 17. Colleghi Aggiuntivi
@@ -126,7 +127,8 @@ export class WorkEntriesRegister implements ReportTemplate {
         totaleSpese,                                 // 19. Spese
         dettaglioSpese,                              // 20. Dettaglio Spese
         statusLabel,                                 // 21. Stato amministrativo
-        r.notes || ''                                // 22. Note
+        r.notes || '',                               // 22. Note
+        r.isExtraWork ? totalHours : 0               // 23. Ore lavori extra
       ]);
     }
 
@@ -141,14 +143,14 @@ export class WorkEntriesRegister implements ReportTemplate {
         theme: 'TableStyleMedium2',
         showRowStripes: true,
       },
-      columns: t.entriesHeaders.map(name => ({ name, filterButton: true })),
+      columns: [...t.entriesHeaders, extraWorkLabel(data.language)].map(name => ({ name, filterButton: true })),
       rows: tableRows
     });
 
     // Larghezza colonne
     const colWidths = [
       16, 12, 16, 12, 12, 12, 12, 15, 15, 12, 12, // 1-11
-      25, 30, 40, 15, 20, 25, 12, 14, 40, 22, 30  // 12-22
+      25, 30, 40, 15, 20, 25, 12, 14, 40, 22, 30, 18  // 12-23
     ];
     colWidths.forEach((w, i) => {
       sheet.getColumn(i + 1).width = w;
@@ -165,5 +167,7 @@ export class WorkEntriesRegister implements ReportTemplate {
 
     // Spese (Col 19)
     sheet.getColumn(19).numFmt = '#,##0.00';
+    sheet.getColumn(23).numFmt = '0.0 "h"';
   }
 }
+

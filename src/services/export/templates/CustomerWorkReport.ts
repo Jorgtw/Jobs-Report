@@ -130,7 +130,7 @@ export class CustomerWorkReport implements ReportTemplate {
         applyDataStyle(workerCell, 'left');
 
         const descCell = row.getCell(3);
-        descCell.value = r.description || t.genericIntervention;
+        descCell.value = r.isExtraWork ? `Extra: ${r.description || t.genericIntervention}` : r.description || t.genericIntervention;
         applyDataStyle(descCell, 'left');
 
         const hoursCell = row.getCell(4);
@@ -202,3 +202,4 @@ export class CustomerWorkReport implements ReportTemplate {
     signRow.getCell(3).value = t.signDate;
   }
 }
+

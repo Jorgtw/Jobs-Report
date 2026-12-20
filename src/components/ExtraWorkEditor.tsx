@@ -1,4 +1,3 @@
-import React from 'react';
 import { canApproveExtraWork, type ExtraWork, type ExtraWorkPricing } from '../services/extraWork';
 
 const labels = {

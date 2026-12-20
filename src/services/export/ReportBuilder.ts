@@ -8,6 +8,7 @@ import {
 } from './types';
 import { Language, resolveKey } from '../../i18n';
 import { visitMethodLabel } from '../workerCompensation';
+import { extraCostUndecidedLabel } from '../extraWork';
 
 // Questi tipi simulano ciò che riceve dalla UI
 export interface WorkSession {
@@ -19,6 +20,8 @@ export interface WorkSession {
   subcontractorName?: string;
   description: string;
   hours: number;
+  isExtraWork?: boolean;
+  extraWorkHours?: number;
   ordinaryHours?: number;
   extraHours?: number;
   nightHours?: number;
@@ -59,6 +62,11 @@ export class WorkSummaryReportBuilder {
     return resolveKey(this.config.lang || 'it', key);
   }
 
+  private extraWorkLabel(): string {
+    const labels: Record<string, string> = { it: 'Lavori extra', en: 'Extra work', es: 'Trabajos adicionales', da: 'Ekstra arbejde', pl: 'Prace dodatkowe', tr: 'Ek işler' };
+    return labels[this.config.lang || 'it'] || labels.en;
+  }
+
   build(): ReportDocument {
     const document: ReportDocument = {
       metadata: {
@@ -76,6 +84,10 @@ export class WorkSummaryReportBuilder {
 
     // 1. Riepilogo Testuale (SUMMARY)
     document.sections.push(this.buildSummarySection());
+
+    if (this.config.includeEconomicData && this.rawData.some(row => row.extraCompensationUndecided)) {
+      document.sections.push({ title: this.extraWorkLabel(), blocks: [{ type: ReportBlockType.TEXT, content: extraCostUndecidedLabel(this.config.lang) }] });
+    }
 
     // 2. Sezione Dashboard (Totali)
     document.sections.push(this.buildDashboardSection());
@@ -100,7 +112,7 @@ export class WorkSummaryReportBuilder {
           { key: 'fixedAmount', header: this.t('reports.fixedAmount'), type: 'decimal' },
           { key: 'cost', header: this.t('reports.compensationCost'), type: 'decimal' }
         ],
-        data: this.rawData.map(r => ({ ...r,
+        data: this.rawData.filter(r => !r.isExtraWork).map(r => ({ ...r,
           method: r.compensationMethod === 'PER_VISIT' ? visitMethodLabel(this.config.lang || 'it') : this.t(r.compensationMethod === 'PER_UNIT' ? 'reports.compensationPerUnit' : r.compensationMethod === 'FIXED_PROJECT' ? 'reports.compensationFixed' : 'reports.compensationHourly'),
           quantity: r.compensationMethod === 'PER_UNIT' ? `${r.completedQuantity || 0} ${r.unitName || ''}` : '—'
         }))
@@ -110,7 +122,7 @@ export class WorkSummaryReportBuilder {
   }
 
   private buildSummarySection(): ReportSection {
-    let totalOrd = 0, totalExt = 0, totalNight = 0, totalHol = 0, totalHours = 0;
+    let totalOrd = 0, totalExt = 0, totalNight = 0, totalHol = 0, totalHours = 0, totalExtraWork = 0;
     let totalCost = 0, totalMat = 0, totalSub = 0, totalExp = 0;
     const workers = new Set<string>();
     
@@ -125,6 +137,7 @@ export class WorkSummaryReportBuilder {
       totalNight += r.nightHours || 0;
       totalHol += r.holidayHours || 0;
       totalHours += r.hours || 0;
+      totalExtraWork += r.extraWorkHours || 0;
       
       totalCost += r.cost || 0;
       totalMat += r.materialsCost || 0;
@@ -132,7 +145,10 @@ export class WorkSummaryReportBuilder {
       totalExp += r.expenses || 0;
       if (r.workerName) workers.add(r.workerName);
 
-      if (this.config.projectsPricing && r.projectId) {
+      if (r.isExtraWork) {
+        theoreticalValue += r.revenue || 0;
+        if (r.revenue && r.revenue > 0) hasPricedProjects = true;
+      } else if (this.config.projectsPricing && r.projectId) {
         const pConfig = this.config.projectsPricing[r.projectId];
         if (pConfig && !pConfig.isInternal && pConfig.sellingPrice != null && pConfig.sellingPrice > 0) {
           hasPricedProjects = true;
@@ -159,7 +175,7 @@ export class WorkSummaryReportBuilder {
     groups.push({
       items: [
         { label: this.t('common.personnel'), value: workers.size, type: 'number' },
-        { label: this.t('common.reports'), value: this.rawData.length, type: 'number' }
+        { label: this.t('common.reports'), value: new Set(this.rawData.map((r, i) => r.reportId || `row-${i}`)).size, type: 'number' }
       ]
     });
 
@@ -169,6 +185,7 @@ export class WorkSummaryReportBuilder {
       items: [
         { label: this.t('reports.ordinaryHours'), value: totalOrd, type: 'hours' },
         { label: this.t('reports.extraHours'), value: totalExt, type: 'hours' },
+        { label: this.extraWorkLabel(), value: totalExtraWork, type: 'hours' },
         { label: this.t('reports.nightHours'), value: totalNight, type: 'hours' },
         { label: this.t('reports.holidayHours'), value: totalHol, type: 'hours' },
         { label: this.t('reports.totalHours'), value: totalHours, type: 'hours' }
@@ -227,7 +244,10 @@ export class WorkSummaryReportBuilder {
       
       if (r.workerName) workers.add(r.workerName);
 
-      if (this.config.projectsPricing && r.projectId) {
+      if (r.isExtraWork) {
+        theoreticalValue += r.revenue || 0;
+        if (r.revenue && r.revenue > 0) hasPricedProjects = true;
+      } else if (this.config.projectsPricing && r.projectId) {
         const pConfig = this.config.projectsPricing[r.projectId];
         if (pConfig && !pConfig.isInternal && pConfig.sellingPrice != null && pConfig.sellingPrice > 0) {
           hasPricedProjects = true;
@@ -283,6 +303,7 @@ export class WorkSummaryReportBuilder {
       { key: 'description', header: this.t('reports.description'), type: 'text' },
       { key: 'ordinaryHours', header: this.t('reports.ordinaryHours'), type: 'hours' },
       { key: 'extraHours', header: this.t('reports.extraHours'), type: 'hours' },
+      { key: 'extraWorkHours', header: this.extraWorkLabel(), type: 'hours' },
       { key: 'nightHours', header: this.t('reports.nightHours'), type: 'hours' },
       { key: 'holidayHours', header: this.t('reports.holidayHours'), type: 'hours' },
       { key: 'hours', header: this.t('reports.totalHoursLabel'), type: 'hours' }
@@ -294,7 +315,7 @@ export class WorkSummaryReportBuilder {
       columns.push({ key: 'revenue', header: this.t('reports.workValue'), type: 'decimal' });
     }
 
-    let totalHours = 0, totalOrd = 0, totalExt = 0, totalNight = 0, totalHol = 0;
+    let totalHours = 0, totalOrd = 0, totalExt = 0, totalNight = 0, totalHol = 0, totalExtraWork = 0;
     let totalCost = 0;
     let totalRevenue = 0;
     let totalExpenses = 0;
@@ -303,6 +324,7 @@ export class WorkSummaryReportBuilder {
       totalHours += r.hours || 0;
       totalOrd += r.ordinaryHours || 0;
       totalExt += r.extraHours || 0;
+      totalExtraWork += r.extraWorkHours || 0;
       totalNight += r.nightHours || 0;
       totalHol += r.holidayHours || 0;
       totalCost += r.cost || 0;
@@ -332,6 +354,7 @@ export class WorkSummaryReportBuilder {
         description: r.description,
         ordinaryHours: r.ordinaryHours || 0,
         extraHours: r.extraHours || 0,
+        extraWorkHours: r.extraWorkHours || 0,
         nightHours: r.nightHours || 0,
         holidayHours: r.holidayHours || 0,
         hours: r.hours
@@ -342,7 +365,9 @@ export class WorkSummaryReportBuilder {
         row.cost = r.cost || 0;
         
         let valLavoro = 0;
-        if (this.config.projectsPricing && r.projectId) {
+        if (r.isExtraWork) {
+          valLavoro = r.revenue || 0;
+        } else if (this.config.projectsPricing && r.projectId) {
           const pConfig = this.config.projectsPricing[r.projectId];
           if (pConfig && !pConfig.isInternal && pConfig.sellingPrice != null) {
             // Se a corpo, in tabella dettaglio stampiamo 0 per evitare duplicazioni o se si vuole stampare lo mostriamo solo nei totali. 
@@ -367,6 +392,7 @@ export class WorkSummaryReportBuilder {
     const totals: Record<string, number> = {
       ordinaryHours: totalOrd,
       extraHours: totalExt,
+      extraWorkHours: totalExtraWork,
       nightHours: totalNight,
       holidayHours: totalHol,
       hours: totalHours
@@ -396,6 +422,7 @@ export class WorkSummaryReportBuilder {
       { key: 'groupName', header: groupBy === 'project' ? this.t('common.projects') : this.t('common.personnel'), type: 'text' },
       { key: 'ordinaryHours', header: this.t('reports.ordinaryHours'), type: 'hours' },
       { key: 'extraHours', header: this.t('reports.extraHours'), type: 'hours' },
+      { key: 'extraWorkHours', header: this.extraWorkLabel(), type: 'hours' },
       { key: 'hours', header: this.t('reports.totalHoursLabel'), type: 'hours' }
     ];
 
@@ -405,7 +432,7 @@ export class WorkSummaryReportBuilder {
     }
 
     const grouped = new Map<string, any>();
-    let totalOrd = 0, totalExt = 0, totalHours = 0, totalCost = 0, totalRevenue = 0;
+    let totalOrd = 0, totalExt = 0, totalExtraWork = 0, totalHours = 0, totalCost = 0, totalRevenue = 0;
 
     this.rawData.forEach(r => {
       const key = groupBy === 'project' ? (r.projectName || 'N/A') : (r.workerName || 'N/A');
@@ -414,6 +441,7 @@ export class WorkSummaryReportBuilder {
           groupName: key,
           ordinaryHours: 0,
           extraHours: 0,
+          extraWorkHours: 0,
           hours: 0,
           cost: 0,
           revenue: 0
@@ -422,12 +450,14 @@ export class WorkSummaryReportBuilder {
       const group = grouped.get(key);
       group.ordinaryHours += r.ordinaryHours || 0;
       group.extraHours += r.extraHours || 0;
+      group.extraWorkHours += r.extraWorkHours || 0;
       group.hours += r.hours || 0;
       group.cost += r.cost || 0;
       group.revenue += r.revenue || 0;
 
       totalOrd += r.ordinaryHours || 0;
       totalExt += r.extraHours || 0;
+      totalExtraWork += r.extraWorkHours || 0;
       totalHours += r.hours || 0;
       totalCost += r.cost || 0;
       totalRevenue += r.revenue || 0;
@@ -436,6 +466,7 @@ export class WorkSummaryReportBuilder {
     const totals: Record<string, number> = {
       ordinaryHours: totalOrd,
       extraHours: totalExt,
+      extraWorkHours: totalExtraWork,
       hours: totalHours
     };
 

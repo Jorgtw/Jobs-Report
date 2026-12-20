@@ -1,4 +1,5 @@
 import { getWorkerCompensation, fixedCostEntries, visitCostEntries, compensationSummary } from './workerCompensation';
+import { allocateExtraWork, type ExtraWork } from './extraWork';
 import { ReportSummary, Client, InternalCommunication, CommTargetType, CommType, CommStatus } from '../types';
 import { supabase } from './supabase';
 import { canPerformAction, CompanyAction } from '../utils/companyStatePolicy';
@@ -2100,6 +2101,18 @@ class DBService {
       manualTotalHours: r.manual_total_hours != null ? Number(r.manual_total_hours) : undefined,
       description: r.description || '',
       completedActivities: Array.isArray(r.completed_activities) ? r.completed_activities.filter((item: any) => item && typeof item.id === 'string' && typeof item.text === 'string') : [],
+      extraWork: Array.isArray(r.extraWork) ? r.extraWork.map((x: any) => {
+        const finance = Array.isArray(x.financials) ? x.financials[0] : x.financials;
+        return {
+          id: x.id, description: x.description, pricing: x.pricing, status: x.status,
+          fixedPrice: finance?.fixed_price == null ? undefined : Number(finance.fixed_price),
+          hourlyPrice: finance?.hourly_price == null ? undefined : Number(finance.hourly_price),
+          workers: (x.workers || []).map((w: any) => {
+            const pay = Array.isArray(w.pay) ? w.pay[0] : w.pay;
+            return { workerId: w.worker_id, hours: Number(w.hours), compensation: pay?.amount == null ? undefined : Number(pay.amount) };
+          })
+        };
+      }) : undefined,
       notes: r.Notes || r.travel_notes || '',
       travelNotes: r.travel_notes || '',
       expenses: expensesList,
@@ -2146,7 +2159,7 @@ class DBService {
 
     let query = supabase
       .from('reports')
-      .select(`*, additionalWorkers:rapportini_workers(*), expenses:rapportini_expenses(*)`)
+      .select(`*, additionalWorkers:rapportini_workers(*), expenses:rapportini_expenses(*), extraWork:jr2_report_extras(*, workers:jr2_report_extra_workers(*, pay:jr2_report_extra_worker_pay(*)), financials:jr2_report_extra_financials(*))`)
       .eq('company_id', compId);
 
     if (dateFrom) query = query.gte('date', dateFrom);
@@ -2165,7 +2178,7 @@ class DBService {
 
   private async saveReportAtomic(id: string | null, report: any) {
     await this.enforceActionPolicy('write_domain_data');
-    const { additionalWorkers, expenses, ...reportData } = report;
+    const { additionalWorkers, expenses, extraWork, ...reportData } = report;
     const totalHours = this.calculateTotalHours(reportData.startTime, reportData.endTime, reportData.breakHours, reportData.manualTotalHours);
 
     // Mappatura robusta per le 4 categorie orarie del modello V3 flat-rate
@@ -2256,10 +2269,11 @@ class DBService {
       workersToSave = workersToAdd;
     }
 
-    const { data, error } = await supabase.rpc('save_report_atomic', {
-      p_report_id: id, p_company_id: this.requireCompanyId(), p_report: newReport,
-      p_expenses: expensesToSave, p_workers: workersToSave
-    });
+    const args = { p_report_id: id, p_company_id: this.requireCompanyId(), p_report: newReport,
+      p_expenses: expensesToSave, p_workers: workersToSave };
+    const { data, error } = extraWork === undefined
+      ? await supabase.rpc('save_report_atomic', args)
+      : await supabase.rpc('jr2_save_report_with_extras', { ...args, p_extras: extraWork });
     // Do not fall back to separate writes: that would reintroduce partial saves.
     if (error) throw error;
     if (!data?.id) throw new Error('Report save returned no report');
@@ -2569,6 +2583,33 @@ class DBService {
             isInternal: project?.isInternal || false,
             margin: awFinancials.margin,
             createdAt: r.createdAt
+          });
+        });
+
+        // Extra hours are separate rows: they add to worked hours without being
+        // billed again at the project's ordinary hourly rate.
+        (r.extraWork || []).forEach((extra: ExtraWork) => {
+          allocateExtraWork(extra, r.userId).forEach((allocation, index) => {
+            const worker = workerMap.get(allocation.workerId);
+            const subcontracted = !!worker?.subcontractorId;
+            const cost = allocation.compensation ?? 0;
+            const revenue = isReportInternal ? 0 : allocation.revenue;
+            summaries.push({
+              id: `${r.id}_extra_${extra.id}_${index}`, reportId: r.id,
+              isExtraWork: true, extraWorkStatus: extra.status,
+              extraCompensationUndecided: extra.workers.length > 0 && allocation.compensation == null,
+              date: r.date, projectId: r.projectId, projectName: project?.name || 'Sconosciuto',
+              clientId: project?.clientId, clientName: client?.name || 'Sconosciuto',
+              userId: allocation.workerId, userName: worker?.name || 'Sconosciuto',
+              subcontractorId: worker?.subcontractorId || null,
+              description: extra.description, notes: '', totalHours: allocation.hours,
+              overtimeHours: 0, festiveHours: 0, nightHours: 0, totalExpenses: 0,
+              expenses: [], revenue, cost, personnelCost: subcontracted ? 0 : cost,
+              subcontractorCost: subcontracted ? cost : 0, overtimeCost: 0,
+              margin: revenue - cost, activityType: r.activityType || 'work',
+              isInternal: !!project?.isInternal, financialAgreement: project?.financialAgreement,
+              invoiceStatus: r.invoiceStatus, exportStatus: r.exportStatus || 'new', createdAt: r.createdAt
+            });
           });
         });
 

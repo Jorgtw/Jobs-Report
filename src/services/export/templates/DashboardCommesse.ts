@@ -1,4 +1,5 @@
 import * as ExcelJS from 'exceljs';
+import { extraCostUndecidedLabel } from '../../extraWork';
 import { ReportData, ReportTemplate } from '../ReportEngine';
 import { getCatalogT } from '../i18n-catalog';
 import { applyHeaderStyle, applySubHeaderStyle, applyTableHeaderStyle, applyDataStyle, ReportStyles } from '../utils/formatters';
@@ -85,6 +86,8 @@ export class DashboardCommesse implements ReportTemplate {
         clientId: p.clientId,
         projectName: p.name,
         hours: 0,
+        baseHours: 0,
+        extraRevenue: 0,
         internalHours: 0,
         personnelCost: 0,
         subcontractorCost: 0,
@@ -104,6 +107,8 @@ export class DashboardCommesse implements ReportTemplate {
       const rHours = r.totalHours || 0;
 
       stats.hours += rHours;
+      if (r.isExtraWork) stats.extraRevenue += r.revenue || 0;
+      else stats.baseHours += rHours;
       if (!isSub) {
         stats.internalHours += rHours;
       }
@@ -116,12 +121,12 @@ export class DashboardCommesse implements ReportTemplate {
     let hasMissingPersonnelCost = false;
 
     for (const stats of Array.from(projectStats.values())) {
-      if (stats.hours === 0 && stats.ricavo === 0 && stats.expenses === 0) continue;
+      if (stats.hours === 0 && stats.ricavo === 0 && stats.extraRevenue === 0 && stats.expenses === 0) continue;
 
       if (stats.financialAgreement === 'hourly') {
-        stats.ricavo = stats.hours * stats.sellingPrice;
+        stats.ricavo = stats.baseHours * stats.sellingPrice + stats.extraRevenue;
       } else {
-        stats.ricavo = stats.sellingPrice;
+        stats.ricavo = stats.sellingPrice + stats.extraRevenue;
       }
 
       const row = sheetDash.getRow(currentRowDash);
@@ -324,5 +329,9 @@ export class DashboardCommesse implements ReportTemplate {
     totStHours.alignment = { vertical: 'middle', horizontal: 'center' };
     totStHours.border = ReportStyles.borders.standard;
     totStHours.numFmt = '0.0 "h"';
+    if (data.summaries.some(row => row.extraCompensationUndecided)) {
+      sheetDash.addRow([extraCostUndecidedLabel(data.language)]);
+    }
   }
 }
+
