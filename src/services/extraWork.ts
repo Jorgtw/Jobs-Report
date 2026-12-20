@@ -1,6 +1,13 @@
 export type ExtraWorkPricing = 'FIXED' | 'HOURLY';
 export type ExtraWorkStatus = 'PENDING' | 'APPROVED';
 
+export interface ExtraWorkWorker {
+  workerId: string;
+  hours: number;
+  /** Agreed extra compensation, set separately for each worker and intervention. */
+  compensation?: number;
+}
+
 /** A separately priced variation attached to one work report. */
 export interface ExtraWork {
   id: string;
@@ -8,7 +15,7 @@ export interface ExtraWork {
   pricing: ExtraWorkPricing;
   status: ExtraWorkStatus;
   fixedPrice?: number;
-  hours?: number;
+  workers: ExtraWorkWorker[];
   hourlyPrice?: number;
 }
 
@@ -25,11 +32,26 @@ export function extraWorkRevenue(extra: ExtraWork): number {
   if (extra.status !== 'APPROVED') throw new Error('Invalid extra work status');
   if (extra.pricing === 'FIXED') return Math.round(amount(extra.fixedPrice, 'fixed price') * 100) / 100;
   if (extra.pricing === 'HOURLY') {
-    const hours = amount(extra.hours, 'hours');
+    const hours = extraWorkHours(extra);
     const centsPerHour = Math.round(amount(extra.hourlyPrice, 'hourly price') * 100);
     return Math.round(hours * centsPerHour) / 100;
   }
   throw new Error('Invalid extra work pricing');
+}
+
+export function extraWorkHours(extra: ExtraWork): number {
+  const seen = new Set<string>();
+  return extra.workers.reduce((sum, worker) => {
+    if (!worker.workerId || seen.has(worker.workerId)) throw new Error('Invalid or duplicate worker');
+    seen.add(worker.workerId);
+    return sum + amount(worker.hours, 'worker hours');
+  }, 0);
+}
+
+export function extraWorkCompensation(extra: ExtraWork): number {
+  if (extra.status !== 'APPROVED') return 0;
+  extraWorkHours(extra);
+  return extra.workers.reduce((cents, worker) => cents + Math.round(amount(worker.compensation, 'worker compensation') * 100), 0) / 100;
 }
 
 export function totalExtraWorkRevenue(extras: ExtraWork[]): number {
@@ -39,8 +61,8 @@ export function totalExtraWorkRevenue(extras: ExtraWork[]): number {
 /** Approval requires a description and a complete price, even when it is zero. */
 export function canApproveExtraWork(extra: ExtraWork): boolean {
   if (!extra.description.trim()) return false;
-  if (extra.pricing === 'HOURLY' && !(typeof extra.hours === 'number' && extra.hours > 0)) return false;
   try {
+    if (extra.pricing === 'HOURLY' && extraWorkHours(extra) <= 0) return false;
     extraWorkRevenue({ ...extra, status: 'APPROVED' });
     return true;
   } catch {
