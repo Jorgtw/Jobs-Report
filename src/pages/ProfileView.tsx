@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { User as UserIcon, Lock, CheckCircle2, Building2, ShieldAlert } from 'lucide-react';
 import { User } from '../types';
 import { db } from '../services/dbService';
+import { reportExtraHours } from '../services/extraWork';
 import { supabase } from '../services/supabase';
 import { useCompany } from '../contexts/CompanyContext';
 import NotificationSettings from '../components/NotificationSettings';
@@ -69,6 +70,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onUpdate, t }) => {
           if (r.userId === user.id) h += (r.totalHours || 0);
           const aw = r.additionalWorkers?.find((w: any) => w.userId === user.id);
           if (aw) h += (aw.totalHours || 0);
+          h += reportExtraHours(r.extraWork, user.id);
           return sum + h;
         }, 0);
 
@@ -548,3 +550,4 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onUpdate, t }) => {
 };
 
 export default ProfileView;
+

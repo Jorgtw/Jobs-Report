@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { allocateExtraWork, canApproveExtraWork, extraWorkRevenue, extraWorkCompensation, totalExtraWorkRevenue, type ExtraWork } from '../src/services/extraWork';
+import { allocateExtraWork, canApproveExtraWork, extraWorkRevenue, extraWorkCompensation, reportExtraHours, totalExtraWorkRevenue, type ExtraWork } from '../src/services/extraWork';
 
 const fixed: ExtraWork = { id: 'one', description: 'Pulizia vetri', pricing: 'FIXED', status: 'APPROVED', fixedPrice: 350, workers: [] };
 const hourly: ExtraWork = { id: 'two', description: 'Pulizia extra', pricing: 'HOURLY', status: 'APPROVED', workers: [{ workerId: 'peppe', hours: 1, compensation: 100 }, { workerId: 'antonio', hours: 1.5, compensation: 200 }], hourlyPrice: 200 };
@@ -26,6 +26,9 @@ describe('extra work revenue', () => {
     assert.equal(canApproveExtraWork({ ...hourly, hourlyPrice: undefined }), false);
   });
   it('sums worker hours and separately agreed compensation without duplicating a worker', () => {
+    assert.equal(reportExtraHours([hourly], 'peppe'), 1);
+    assert.equal(reportExtraHours([hourly], 'antonio'), 1.5);
+    assert.equal(reportExtraHours([hourly]), 2.5);
     assert.equal(extraWorkCompensation(hourly), 300);
     assert.equal(extraWorkCompensation({ ...hourly, status: 'PENDING' }), 0);
     assert.throws(() => extraWorkRevenue({ ...hourly, workers: [hourly.workers[0], hourly.workers[0]] }));

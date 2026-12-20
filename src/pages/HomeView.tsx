@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { db } from '../services/dbService';
 import { authService } from '../services/authService';
+import { extraCostUndecidedLabel, reportExtraHours } from '../services/extraWork';
 import { User } from '../types';
 import { useTranslation, localeMap } from '../contexts/LanguageContext';
 import { useSubscription } from '../hooks/useSubscription';
@@ -42,7 +43,8 @@ const CompactDashboard: React.FC<{ user: User }> = ({ user }) => {
     totalExpenses: 0,
     totalCost: 0,
     totalWorkValue: 0,
-    pendingMargin: 0
+    pendingMargin: 0,
+    hasUndecidedExtraPay: false
   });
 
   useEffect(() => {
@@ -64,10 +66,21 @@ const CompactDashboard: React.FC<{ user: User }> = ({ user }) => {
         const pendingHours = pendingData.reduce((acc: number, s: any) => acc + (s.totalHours || 0), 0);
         
         // MARGINE: Calcolato su TUTTO il lavoro effettivamente svolto
-        const totalPersonnelCost = summary.reduce((acc: number, s: any) => acc + (s.personnelCost || s.cost || 0), 0);
+        const totalPersonnelCost = summary.reduce((acc: number, s: any) => acc + (s.personnelCost ?? s.cost ?? 0), 0);
         const totalExpenses = summary.reduce((acc: number, s: any) => acc + (s.totalExpenses || 0), 0);
         const totalCost = summary.reduce((acc: number, s: any) => acc + (s.cost || 0) + (s.totalExpenses || 0), 0);
-        const totalWorkValue = summary.reduce((acc: number, s: any) => acc + (s.revenue || 0), 0);
+        const fixedProjects = new Set<string>();
+        const totalWorkValue = summary.reduce((acc: number, row: any) => {
+          if (row.isExtraWork) return acc + (row.revenue || 0);
+          const project = allProjects.find((p: any) => p.id === row.projectId);
+          if (project?.isInternal) return acc;
+          if (project?.financialAgreement === 'fixed') {
+            if (fixedProjects.has(row.projectId)) return acc;
+            fixedProjects.add(row.projectId);
+            return acc + (Number(project.sellingPrice) || 0);
+          }
+          return acc + (row.revenue || 0);
+        }, 0);
         const totalMargin = totalWorkValue - totalCost;
 
         setStats({
@@ -78,7 +91,8 @@ const CompactDashboard: React.FC<{ user: User }> = ({ user }) => {
           totalExpenses,
           totalCost,
           totalWorkValue,
-          pendingMargin: totalMargin
+          pendingMargin: totalMargin,
+          hasUndecidedExtraPay: summary.some((row: any) => row.extraCompensationUndecided)
         });
       } catch (err) {
         console.error("Error loading stats:", err);
@@ -123,6 +137,7 @@ const CompactDashboard: React.FC<{ user: User }> = ({ user }) => {
         <SmallStat label={t('reports.workValue')} value={formatNum(stats.totalWorkValue)} to="/work-summary" valueColor="text-blue-600" icon={Briefcase} isLoading={loading} />
         <SmallStat label={t('dashboard.margin')} value={formatNum(stats.pendingMargin)} to="/work-summary" valueColor={stats.pendingMargin >= 0 ? "text-emerald-600" : "text-rose-600"} icon={TrendingUp} isLoading={loading} />
       </div>
+      {stats.hasUndecidedExtraPay && <p className="mt-2 text-xs text-amber-800">{extraCostUndecidedLabel(lang)}</p>}
     </div>
   );
 };
@@ -142,6 +157,7 @@ const PendingHoursCard: React.FC<{ user: User }> = ({ user }) => {
         if (r.userId === user.id) h += (r.totalHours || 0);
         const aw = r.additionalWorkers?.find((w: any) => w.userId === user.id);
         if (aw) h += (aw.totalHours || 0);
+        h += reportExtraHours(r.extraWork, user.id);
         return sum + h;
       }, 0);
       setHours(total);
@@ -325,3 +341,4 @@ const HomeView: React.FC<HomeViewProps> = ({ user, isSuperAdmin }) => {
 };
 
 export default HomeView;
+

@@ -50,7 +50,8 @@ begin
   ) order by r.date desc,r.id) from public.reports r join public.projects p on p.id=r.project_id and p.company_id=r.company_id
     where r.company_id=p_company_id and (p_date_from is null or r.date>=p_date_from) and (p_date_to is null or r.date<=p_date_to)
       and (coalesce(cardinality(p.assigned_worker_ids),0)=0 or v_worker=any(p.assigned_worker_ids))
-      and (r.created_by=v_worker or exists(select 1 from public.rapportini_workers aw where aw.rapportino_id=r.id and aw.worker_id=v_worker))),'[]'::jsonb);
+      and (r.created_by=v_worker or exists(select 1 from public.rapportini_workers aw where aw.rapportino_id=r.id and aw.worker_id=v_worker)
+        or exists(select 1 from public.jr2_report_extras x join public.jr2_report_extra_workers ew on ew.extra_id=x.id where x.report_id=r.id and ew.worker_id=v_worker))),'[]'::jsonb);
 end $$;
 
 create function jr2_extra_private.worker_save_report(p_company_id uuid, p_report jsonb, p_expenses jsonb, p_extras jsonb) returns jsonb
@@ -65,7 +66,6 @@ begin
     execute 'select public.can_create_due_to_billing($1)' into v_allowed using p_company_id;
     if not coalesce(v_allowed,false) then raise exception 'Report creation unavailable' using errcode='42501'; end if;
   end if;
-
   if jsonb_typeof(p_report) is distinct from 'object' or jsonb_typeof(p_extras) is distinct from 'array'
     or jsonb_array_length(p_extras)>100 or jsonb_typeof(p_expenses) is distinct from 'array' or jsonb_array_length(p_expenses)>100 then
     raise exception 'Invalid report'; end if;

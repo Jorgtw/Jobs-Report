@@ -3,6 +3,7 @@ import { reportWorkText, toggleReportActivity, type ReportActivity } from '../ut
 import { CompletedQuantityField } from '../components/CompletedQuantityField';
 import { ExtraWorkEditor } from '../components/ExtraWorkEditor';
 import type { ExtraWork } from '../services/extraWork';
+import { reportExtraHours } from '../services/extraWork';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 // Triggering Vercel rebuild for professional email flow restoration - 2026-05-15
@@ -226,20 +227,23 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
             personalHours = aw.totalHours || 0;
           }
         }
+        personalHours += reportExtraHours(r.extraWork, user.id);
         const personalEntry = r.userId === user.id ? r : r.additionalWorkers?.find(w => w.userId === user.id);
+        const extraParticipant = (r.extraWork || []).some(extra => extra.workers.some(worker => worker.workerId === user.id));
         const nonHourly = getWorkerCompensation(projects.find(p => p.id === r.projectId), user.id).method !== 'HOURLY';
-        if (personalHours <= 0 && !(personalEntry && nonHourly)) return false;
+        if (personalHours <= 0 && !((personalEntry || extraParticipant) && nonHourly)) return false;
       } else if (filters.userId) {
         const isAuthor = r.userId === filters.userId;
         const isHelper = (r.additionalWorkers || []).some((aw: AdditionalWorker) => aw.userId === filters.userId);
-        if (!isAuthor && !isHelper) return false;
+        const isExtraWorker = (r.extraWork || []).some(extra => extra.workers.some(worker => worker.workerId === filters.userId));
+        if (!isAuthor && !isHelper && !isExtraWorker) return false;
       }
 
       if (filters.projectId && r.projectId !== filters.projectId) return false;
 
       if (filters.search) {
         const s = filters.search.toLowerCase();
-        const inDesc = r.description.toLowerCase().includes(s);
+        const inDesc = r.description.toLowerCase().includes(s) || (r.extraWork || []).some(extra => extra.description.toLowerCase().includes(s));
         const inNotes = (r.notes || '').toLowerCase().includes(s);
         const projName = projects.find((p: Project) => p.id === r.projectId)?.name.toLowerCase() || '';
         if (!inDesc && !inNotes && !projName.includes(s)) return false;
@@ -508,8 +512,11 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
         }
 
         const personalEntry = r.userId === user.id ? r : r.additionalWorkers?.find(w => w.userId === user.id);
+        const extraParticipant = (r.extraWork || []).some(extra => extra.workers.some(worker => worker.workerId === user.id));
+        const extraWorkHours = reportExtraHours(r.extraWork, user.id);
+        totalHours += extraWorkHours;
         const terms = getWorkerCompensation(projects.find(p => p.id === r.projectId), user.id);
-        if (!personalEntry || (totalHours <= 0 && terms.method === 'HOURLY')) return null;
+        if ((!personalEntry && !extraParticipant) || (totalHours <= 0 && terms.method === 'HOURLY')) return null;
 
         const proj = projects.find(p => p.id === r.projectId);
         const client = clients.find(c => c.id === proj?.clientId);
@@ -525,15 +532,16 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
         return {
           date: r.date,
           dateFormatted,
-          completedQuantity: terms.method === 'PER_UNIT' ? personalEntry.completedQuantity ?? 0 : undefined,
+          completedQuantity: terms.method === 'PER_UNIT' ? personalEntry?.completedQuantity ?? 0 : undefined,
           unitName: terms.unitName,
           clientName: client?.name || '---',
           projectName: proj?.name || '---',
-          description: reportWorkText(r.description || '', r.completedActivities, r.notes),
+          description: [reportWorkText(r.description || '', r.completedActivities, r.notes), ...(r.extraWork || []).filter(extra => extra.workers.some(worker => worker.workerId === user.id)).map(extra => `Extra: ${extra.description}`)].filter(Boolean).join('\n'),
           ordinaryHours: Math.round(ordinaryHours * 100) / 100,
           overtimeHours: Math.round(overtimeHours * 100) / 100,
           festiveHours: Math.round(festiveHours * 100) / 100,
           nightHours: Math.round(nightHours * 100) / 100,
+          extraWorkHours: Math.round(extraWorkHours * 100) / 100,
           totalHours: Math.round(totalHours * 100) / 100
         };
       })
@@ -566,7 +574,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
       exportWorkerToPDF(workerRows, lang, user.name, periodText, companyName);
     } else {
       const personalRows = filteredReports.map(r => {
-        const pours = r.userId === user.id ? r.totalHours : (r.additionalWorkers?.find(aw => aw.userId === user.id)?.totalHours || 0);
+        const pours = (r.userId === user.id ? r.totalHours : (r.additionalWorkers?.find(aw => aw.userId === user.id)?.totalHours || 0)) + reportExtraHours(r.extraWork, user.id);
         const [y, m, d] = (r.date || '').split('-');
         return {
           date: y && m && d ? `${d}/${m}/${y.substring(2)}` : r.date,
@@ -594,7 +602,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
       exportWorkerToExcel(workerRows, lang, user.name, periodText, companyName);
     } else {
       const personalRows = filteredReports.map(r => {
-        const pours = r.userId === user.id ? r.totalHours : (r.additionalWorkers?.find(aw => aw.userId === user.id)?.totalHours || 0);
+        const pours = (r.userId === user.id ? r.totalHours : (r.additionalWorkers?.find(aw => aw.userId === user.id)?.totalHours || 0)) + reportExtraHours(r.extraWork, user.id);
         return {
           date: new Date(r.date).toLocaleDateString(localeMap[lang]),
           projectName: projects.find(p => p.id === r.projectId)?.name || '---',
@@ -733,11 +741,12 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
           {visibleReports.map(r => {
             const proj = projects.find(p => p.id === r.projectId);
             const formattedDate = new Intl.DateTimeFormat(localeMap[lang as string] || 'it-IT', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(r.date));
-            const totalWorkersCount = 1 + (r.additionalWorkers || []).length;
-            const teamTotalHours = (r.teamTotalHours || (r.totalHours + (r.additionalWorkers?.reduce((sum: number, aw: any) => sum + (aw.totalHours || 0), 0) || 0))).toFixed(2);
+            const totalWorkersCount = new Set([r.userId, ...(r.additionalWorkers || []).map(worker => worker.userId), ...(r.extraWork || []).flatMap(extra => extra.workers.map(worker => worker.workerId))].filter(Boolean)).size;
+            const teamTotalHours = ((r.totalHours || 0) + (r.additionalWorkers?.reduce((sum: number, aw: any) => sum + (aw.totalHours || 0), 0) || 0) + reportExtraHours(r.extraWork)).toFixed(2);
             const personalHours = r.userId === user.id
               ? (r.totalHours || 0)
               : (r.additionalWorkers?.find((aw: any) => aw.userId === user.id)?.totalHours || 0);
+            const displayedPersonalHours = personalHours + reportExtraHours(r.extraWork, user.id);
             return (
               <div key={r.id} className="p-4 space-y-3 active:bg-slate-50 transition-colors">
                 <div className="flex justify-between items-start">
@@ -753,6 +762,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                       <div className="text-sm font-bold text-slate-900">{proj?.name || '---'}</div>
                       <div className="text-xs font-semibold text-slate-600 mt-0.5 flex items-center gap-1"><UserIcon size={12} className="text-slate-400" />{personnel.find(u => u.id === r.userId)?.name || t('reports.mainWorker')}{totalWorkersCount > 1 && <span className="text-[10px] bg-slate-100 px-1 rounded text-slate-500">+{totalWorkersCount - 1}</span>}</div>
                       {r.description && <div className="text-xs text-slate-500 line-clamp-2 mt-1" title={r.description}>{r.description}</div>}
+                      {(r.extraWork || []).map(extra => <div key={extra.id} className="text-xs text-amber-800">Extra: {extra.description}</div>)}
                     </div>
                   </div>
                   <div className="flex gap-1.5">
@@ -765,8 +775,8 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                 <div className="flex flex-wrap items-center gap-2 text-xs pl-7">
                   <div className="flex items-center gap-1.5 text-slate-500 bg-slate-50 px-2 py-1 rounded-md border border-slate-100"><Users size={12} /> <span className="font-bold">{totalWorkersCount}</span></div>
                   <div className="flex items-center gap-1.5 text-blue-600 bg-blue-50 px-2 py-1 rounded-md border border-blue-100"><Clock size={12} /> <span className="font-bold">{teamTotalHours}h</span></div>
-                  {personalHours > 0 && (
-                    <div className="flex items-center gap-1.5 text-indigo-600 bg-indigo-50 px-2 py-1 rounded-md border border-indigo-100" title={t('reports.personalHours')}><Clock size={12} /> <span className="font-bold">{t('reports.personalHours')}: {personalHours.toFixed(2)}h</span></div>
+                  {displayedPersonalHours > 0 && (
+                    <div className="flex items-center gap-1.5 text-indigo-600 bg-indigo-50 px-2 py-1 rounded-md border border-indigo-100" title={t('reports.personalHours')}><Clock size={12} /> <span className="font-bold">{t('reports.personalHours')}: {displayedPersonalHours.toFixed(2)}h</span></div>
                   )}
                   <div className="ml-auto"></div>
                 </div>
@@ -802,11 +812,12 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
               {visibleReports.map(r => {
                 const proj = projects.find(p => p.id === r.projectId);
                 const formattedDate = new Intl.DateTimeFormat(localeMap[lang as string] || 'it-IT', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(r.date));
-                const totalWorkersCount = 1 + (r.additionalWorkers || []).length;
-                const teamTotalHours = (r.teamTotalHours || (r.totalHours + (r.additionalWorkers?.reduce((sum: number, aw: any) => sum + (aw.totalHours || 0), 0) || 0))).toFixed(2);
+                const totalWorkersCount = new Set([r.userId, ...(r.additionalWorkers || []).map(worker => worker.userId), ...(r.extraWork || []).flatMap(extra => extra.workers.map(worker => worker.workerId))].filter(Boolean)).size;
+                const teamTotalHours = ((r.totalHours || 0) + (r.additionalWorkers?.reduce((sum: number, aw: any) => sum + (aw.totalHours || 0), 0) || 0) + reportExtraHours(r.extraWork)).toFixed(2);
                 const personalHours = r.userId === user.id
                   ? (r.totalHours || 0)
                   : (r.additionalWorkers?.find((aw: any) => aw.userId === user.id)?.totalHours || 0);
+                const displayedPersonalHours = personalHours + reportExtraHours(r.extraWork, user.id);
                 return (
                   <tr key={r.id} className="hover:bg-slate-50 transition-colors group">
                     <td className="px-2 py-1.5 text-center">
@@ -820,14 +831,14 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                     <td className="px-3 py-1.5 text-xs font-bold text-blue-600 whitespace-nowrap capitalize">{formattedDate}</td>
                     <td className="px-3 py-1.5 text-xs font-medium text-slate-900 truncate max-w-[150px]" title={proj?.name}>{proj?.name || '---'}</td>
                     <td className="px-3 py-1.5 text-xs text-slate-700 truncate max-w-[120px]">{personnel.find(u => u.id === r.userId)?.name || t('reports.mainWorker')}{totalWorkersCount > 1 && <span className="ml-1 text-[10px] bg-slate-100 px-1 rounded text-slate-500">+{totalWorkersCount - 1}</span>}</td>
-                    <td className="px-3 py-1.5 text-xs text-slate-600 truncate max-w-[150px] hidden lg:table-cell" title={r.description}>{r.description || '---'}</td>
+                    <td className="px-3 py-1.5 text-xs text-slate-600 max-w-[150px] hidden lg:table-cell" title={r.description}><div className="truncate">{r.description || '---'}</div>{(r.extraWork || []).map(extra => <div key={extra.id} className="text-amber-800 truncate">Extra: {extra.description}</div>)}</td>
                     <td className="px-3 py-1.5 text-center"><span className="inline-flex items-center justify-center bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded-md text-[10px]">{totalWorkersCount}</span></td>
                     <td className="px-3 py-1.5 text-center">
                       <div className="flex flex-col items-center justify-center gap-1">
                         <span className="inline-flex items-center justify-center bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md text-[10px] border border-blue-100" title={t('reports.teamTotalLabel')}>{teamTotalHours}h</span>
-                        {personalHours > 0 && (
+                        {displayedPersonalHours > 0 && (
                           <span className="inline-flex items-center justify-center bg-indigo-50 text-indigo-700 font-medium px-1.5 py-0.25 rounded-md text-[9px] border border-indigo-100" title={t('reports.personalHours')}>
-                            {`${personalHours.toFixed(2)}h (${t('reports.personalHours')})`}
+                            {`${displayedPersonalHours.toFixed(2)}h (${t('reports.personalHours')})`}
                           </span>
                         )}
                       </div>
@@ -902,7 +913,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                 <FullWidthField label={t('reports.headerDate')}><input type="date" required value={formData.date} onChange={e => setFormData({ ...formData, date: e.target.value })} className={inputClasses} /></FullWidthField>
                 <div className="md:col-span-2"><FullWidthField label={t('reports.description')}><textarea required rows={2} value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} className={inputClasses} /></FullWidthField></div>
                 <div className="md:col-span-2"><FullWidthField label={t('reports.headerExtraNotes')}><textarea rows={2} value={formData.notes} onChange={e => setFormData({ ...formData, notes: e.target.value })} className={inputClasses} /></FullWidthField></div>
-                {(formData.activityType === 'work' || formData.extraWork.length > 0) && <div className="md:col-span-2"><ExtraWorkEditor value={formData.extraWork} onChange={extraWork => setFormData(current => ({ ...current, extraWork }))} lang={lang} canPrice={canManageExtraPrices} workers={canManageExtraPrices ? allPersonnel.map(person => ({ id: person.id, name: person.name })) : [{ id: user.id, name: user.name }]} /></div>}
+                {(formData.activityType === 'work' || formData.extraWork.length > 0) && <div className="md:col-span-2"><ExtraWorkEditor value={formData.extraWork} onChange={extraWork => setFormData(current => ({ ...current, extraWork }))} lang={lang} canPrice={canManageExtraPrices} workers={canManageExtraPrices ? allPersonnel.filter(person => !selectedProject?.assignedWorkerIds?.length || selectedProject.assignedWorkerIds.includes(person.id) || formData.extraWork.some(extra => extra.workers.some(worker => worker.workerId === person.id))).map(person => ({ id: person.id, name: person.name })) : [{ id: user.id, name: user.name }]} /></div>}
                 {user.role === 'admin' && (
                   <div className="hidden">
                   </div>

@@ -65,6 +65,12 @@ export function extraWorkHours(extra: ExtraWork): number {
   }, 0);
 }
 
+/** Additional work is recorded separately from ordinary and overtime hours. */
+export function reportExtraHours(extras: ExtraWork[] | undefined, workerId?: string): number {
+  return (extras || []).reduce((total, extra) => total + extra.workers.reduce((sum, worker) =>
+    sum + (!workerId || worker.workerId === workerId ? amount(worker.hours, 'worker hours') : 0), 0), 0);
+}
+
 export function extraWorkCompensation(extra: ExtraWork): number {
   if (extra.status !== 'APPROVED') return 0;
   extraWorkHours(extra);

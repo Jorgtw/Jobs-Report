@@ -6,6 +6,7 @@ import { Language, TranslationKey, resolveKey } from '../i18n';
 import { db } from './dbService';
 import { supabase } from './supabase';
 import { saveAndShareFile } from '../utils/fileDownloader';
+import { extraWorkLabel } from './extraWork';
 
 const getApiUrl = (url: string) => {
   if (typeof window !== 'undefined' && (window as any).Capacitor?.isNative) {
@@ -293,6 +294,7 @@ export interface WorkerExportRow {
   overtimeHours: number;
   festiveHours: number;
   nightHours: number;
+  extraWorkHours?: number;
   totalHours: number;
 }
 
@@ -481,6 +483,7 @@ export const exportWorkerToPDF = async (
   const totalOvertime = sortedRows.reduce((sum, r) => sum + r.overtimeHours, 0);
   const totalFestive = sortedRows.reduce((sum, r) => sum + r.festiveHours, 0);
   const totalNight = sortedRows.reduce((sum, r) => sum + r.nightHours, 0);
+  const totalExtraWork = sortedRows.reduce((sum, r) => sum + (r.extraWorkHours || 0), 0);
   const grandTotal = sortedRows.reduce((sum, r) => sum + r.totalHours, 0);
 
   const tableData = sortedRows.map(r => [
@@ -492,7 +495,8 @@ export const exportWorkerToPDF = async (
     formatHours(r.overtimeHours),
     formatHours(r.festiveHours),
     formatHours(r.nightHours),
-    formatHours(r.totalHours)
+    formatHours(r.totalHours),
+    formatHours(r.extraWorkHours || 0)
   ]);
 
   tableData.push([
@@ -504,7 +508,8 @@ export const exportWorkerToPDF = async (
     formatHours(totalOvertime),
     formatHours(totalFestive),
     formatHours(totalNight),
-    formatHours(grandTotal)
+    formatHours(grandTotal),
+    formatHours(totalExtraWork)
   ]);
 
   autoTable(doc, {
@@ -518,7 +523,8 @@ export const exportWorkerToPDF = async (
       h.overtime,
       h.festive,
       h.night,
-      h.total
+      h.total,
+      extraWorkLabel(lang)
     ]],
     body: tableData,
     theme: 'grid',
@@ -544,7 +550,8 @@ export const exportWorkerToPDF = async (
       5: { halign: 'right', cellWidth: 22 },
       6: { halign: 'right', cellWidth: 17 },
       7: { halign: 'right', cellWidth: 17 },
-      8: { halign: 'right', cellWidth: 18, fontStyle: 'bold' }
+      8: { halign: 'right', cellWidth: 18, fontStyle: 'bold' },
+      9: { halign: 'right', cellWidth: 20 }
     },
     didParseCell: function (data) {
       if (data.section === 'body' && data.row.index === tableData.length - 1) {
@@ -614,11 +621,12 @@ export const exportWorkerToExcel = async (
       { key: 'overtime', width: 15 },
       { key: 'festive', width: 12 },
       { key: 'night', width: 12 },
-      { key: 'total', width: 12 }
+      { key: 'total', width: 12 },
+      { key: 'extraWork', width: 18 }
     ];
 
     // --- ROW 1: Header Title ---
-    worksheet.mergeCells('A1:I1');
+    worksheet.mergeCells('A1:J1');
     const r1 = worksheet.getRow(1);
     r1.height = 28; // ~34px
     const c1 = worksheet.getCell('A1');
@@ -637,7 +645,7 @@ export const exportWorkerToExcel = async (
     c1.alignment = { horizontal: 'center', vertical: 'middle' };
 
     // --- ROW 2: Subtitle Info ---
-    worksheet.mergeCells('A2:I2');
+    worksheet.mergeCells('A2:J2');
     const r2 = worksheet.getRow(2);
     r2.height = 22; // ~26px
     const c2 = worksheet.getCell('A2');
@@ -672,7 +680,8 @@ export const exportWorkerToExcel = async (
       h.overtime,
       h.festive,
       h.night,
-      h.total
+      h.total,
+      extraWorkLabel(lang)
     ];
 
     headerLabels.forEach((label, idx) => {
@@ -701,7 +710,7 @@ export const exportWorkerToExcel = async (
     // AutoFilter on row 4
     worksheet.autoFilter = {
       from: { row: 4, column: 1 },
-      to: { row: 4, column: 9 }
+      to: { row: 4, column: 10 }
     };
 
     // Sort rows chronologically
@@ -711,6 +720,7 @@ export const exportWorkerToExcel = async (
     let totalOvertime = 0;
     let totalFestive = 0;
     let totalNight = 0;
+    let totalExtraWork = 0;
     let grandTotal = 0;
 
     // --- DATA ROWS (Row 5 onwards) ---
@@ -723,6 +733,7 @@ export const exportWorkerToExcel = async (
       totalOvertime += item.overtimeHours;
       totalFestive += item.festiveHours;
       totalNight += item.nightHours;
+      totalExtraWork += item.extraWorkHours || 0;
       grandTotal += item.totalHours;
 
       // Parse Date for true Excel Date
@@ -787,8 +798,13 @@ export const exportWorkerToExcel = async (
       cellTot.numFmt = '#,##0.0 "h";-#,##0.0 "h";;@';
       cellTot.alignment = { horizontal: 'right', vertical: 'middle' };
 
+      const extraWorkCell = row.getCell(10);
+      extraWorkCell.value = item.extraWorkHours || 0;
+      extraWorkCell.numFmt = '#,##0.0 "h";-#,##0.0 "h";;@';
+      extraWorkCell.alignment = { horizontal: 'right', vertical: 'middle' };
+
       // Common styling for data cells
-      for (let c = 1; c <= 9; c++) {
+      for (let c = 1; c <= 10; c++) {
         const cell = row.getCell(c);
         cell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
         cell.border = {
@@ -818,7 +834,8 @@ export const exportWorkerToExcel = async (
       { col: 6, val: Math.round(totalOvertime * 100) / 100 },
       { col: 7, val: Math.round(totalFestive * 100) / 100 },
       { col: 8, val: Math.round(totalNight * 100) / 100 },
-      { col: 9, val: Math.round(grandTotal * 100) / 100 }
+      { col: 9, val: Math.round(grandTotal * 100) / 100 },
+      { col: 10, val: Math.round(totalExtraWork * 100) / 100 }
     ];
 
     totalsData.forEach(td => {
@@ -828,7 +845,7 @@ export const exportWorkerToExcel = async (
       cell.alignment = { horizontal: 'right', vertical: 'middle' };
     });
 
-    for (let c = 1; c <= 9; c++) {
+    for (let c = 1; c <= 10; c++) {
       const cell = totalRow.getCell(c);
       cell.fill = {
         type: 'pattern',
@@ -1531,6 +1548,7 @@ export const generateInterventionPDF = async (
   const taskRows = reports.flatMap(r => (Array.isArray(r.completedActivities) ? r.completedActivities : [])
     .filter((item: any) => item && typeof item.text === 'string' && item.text.trim())
     .map((item: any) => [formatDateEU(r.date), item.text.trim()]));
+  reports.forEach(r => (r.extraWork || []).forEach((extra: any) => taskRows.push([formatDateEU(r.date), `Extra: ${extra.description}`])));
   if (taskRows.length > 0) {
     const labels: Record<string, string> = {
       it: 'Attività svolte', en: 'Completed activities', es: 'Actividades realizadas',
@@ -1566,7 +1584,7 @@ export const generateInterventionPDF = async (
   const sortedReports = [...reports].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
   const teamTableData: any[] = [];
-  let sumOrd = 0, sumEx = 0, sumF = 0, sumN = 0, sumTot = 0;
+  let sumOrd = 0, sumEx = 0, sumF = 0, sumN = 0, sumExtraWork = 0, sumTot = 0;
   let lastDate = '';
   const formatHoursVal = (val: number) => (val > 0 ? `${val.toFixed(2)} h` : '-');
 
@@ -1600,6 +1618,7 @@ export const generateInterventionPDF = async (
       formatHoursVal(mainEx),
       formatHoursVal(mainF),
       formatHoursVal(mainN),
+      '-',
       formatHoursVal(mainTot)
     ]);
 
@@ -1631,9 +1650,17 @@ export const generateInterventionPDF = async (
         formatHoursVal(awEx),
         formatHoursVal(awF),
         formatHoursVal(awN),
+        '-',
         formatHoursVal(awTot)
       ]);
     });
+    (r.extraWork || []).forEach((extra: any) => (extra.workers || []).forEach((worker: any) => {
+      const hours = Number(worker.hours) || 0;
+      sumExtraWork += hours;
+      sumTot += hours;
+      const name = personnel?.find(u => u.id === worker.workerId)?.name || '---';
+      teamTableData.push(['', name, '-', '-', '-', '-', formatHoursVal(hours), formatHoursVal(hours)]);
+    }));
   });
 
   autoTable(doc, {
@@ -1645,6 +1672,7 @@ export const generateInterventionPDF = async (
       t('reports.headerExtra') || 'Extra',
       t('reports.headerFestive') || 'Festive',
       t('reports.headerNight') || 'Notturne',
+      extraWorkLabel(lang),
       t('common.hours') || 'Totale'
     ]],
     body: teamTableData,
@@ -1655,6 +1683,7 @@ export const generateInterventionPDF = async (
       formatHoursVal(sumEx),
       formatHoursVal(sumF),
       formatHoursVal(sumN),
+      formatHoursVal(sumExtraWork),
       formatHoursVal(sumTot)
     ]],
     theme: 'grid',
@@ -1663,13 +1692,14 @@ export const generateInterventionPDF = async (
     footStyles: { fillColor: [241, 245, 249], textColor: [79, 70, 229], fontSize: 8.5, fontStyle: 'bold', cellPadding: 2 },
     alternateRowStyles: { fillColor: [248, 250, 252] },
     columnStyles: {
-      0: { cellWidth: 25 },
-      1: { cellWidth: 53 },
-      2: { cellWidth: 21, halign: 'center' },
-      3: { cellWidth: 21, halign: 'center' },
-      4: { cellWidth: 21, halign: 'center' },
-      5: { cellWidth: 21, halign: 'center' },
-      6: { cellWidth: 20, halign: 'center' }
+      0: { cellWidth: 20 },
+      1: { cellWidth: 42 },
+      2: { cellWidth: 18, halign: 'center' },
+      3: { cellWidth: 18, halign: 'center' },
+      4: { cellWidth: 18, halign: 'center' },
+      5: { cellWidth: 18, halign: 'center' },
+      6: { cellWidth: 23, halign: 'center' },
+      7: { cellWidth: 25, halign: 'center' }
     }
   });
 
@@ -1954,3 +1984,4 @@ export const generateInterventionPDF = async (
   await saveAndShareFile(pdfBlob, fileName, 'application/pdf');
   return pdfBlob;
 };
+
