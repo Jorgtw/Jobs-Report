@@ -7,6 +7,7 @@ import {
   ReportSection
 } from './types';
 import { Language, resolveKey } from '../../i18n';
+import { visitMethodLabel } from '../workerCompensation';
 
 // Questi tipi simulano ciò che riceve dalla UI
 export interface WorkSession {
@@ -100,7 +101,7 @@ export class WorkSummaryReportBuilder {
           { key: 'cost', header: this.t('reports.compensationCost'), type: 'decimal' }
         ],
         data: this.rawData.map(r => ({ ...r,
-          method: this.t(r.compensationMethod === 'PER_UNIT' ? 'reports.compensationPerUnit' : r.compensationMethod === 'FIXED_PROJECT' ? 'reports.compensationFixed' : 'reports.compensationHourly'),
+          method: r.compensationMethod === 'PER_VISIT' ? visitMethodLabel(this.config.lang || 'it') : this.t(r.compensationMethod === 'PER_UNIT' ? 'reports.compensationPerUnit' : r.compensationMethod === 'FIXED_PROJECT' ? 'reports.compensationFixed' : 'reports.compensationHourly'),
           quantity: r.compensationMethod === 'PER_UNIT' ? `${r.completedQuantity || 0} ${r.unitName || ''}` : '—'
         }))
       }] });
@@ -456,3 +457,4 @@ export class WorkSummaryReportBuilder {
     };
   }
 }
+
