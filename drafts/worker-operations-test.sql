@@ -19,7 +19,13 @@ language plpgsql security definer set search_path=public,pg_temp as $$
 declare v_worker uuid := jr2_extra_private.worker_id(p_company_id);
 begin
   return coalesce((select jsonb_agg(
-    (to_jsonb(p) - 'hourly_sale_price' - 'total_amount' - 'internal_note') ||
+    jsonb_build_object(
+      'id',p.id, 'client_id',p.client_id, 'company_id',p.company_id,
+      'title',p.title, 'site_address',p.site_address, 'contact_person',p.contact_person,
+      'phone',p.phone, 'economic_type',p.economic_type, 'status',p.status,
+      'created_at',p.created_at, 'description',p.description, 'is_internal',p.is_internal,
+      'assigned_worker_ids',p.assigned_worker_ids, 'checklist',p.checklist,
+      'additional_contacts',p.additional_contacts) ||
     jsonb_build_object('worker_compensations',coalesce((select jsonb_agg(jsonb_build_object(
       'worker_id',c.worker_id,'method',c.method,'unit_name',c.unit_name))
       from public.project_worker_compensations c where c.project_id=p.id and c.worker_id=v_worker),'[]'::jsonb))
