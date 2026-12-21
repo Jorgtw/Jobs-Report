@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../services/supabase';
 import { User } from '../types';
 import { requestForToken } from '../services/firebase';
+import { registerMessagingServiceWorker } from '../services/messagingServiceWorker';
 
 export const usePushNotifications = (user: User | null) => {
   const [permission, setPermission] = useState<NotificationPermission>(
@@ -38,8 +39,7 @@ export const usePushNotifications = (user: User | null) => {
 
   const getCurrentDeviceToken = async (): Promise<string | null> => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
-    const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
-    await navigator.serviceWorker.ready;
+    const registration = await registerMessagingServiceWorker();
     return requestForToken(registration);
   };
 
@@ -100,8 +100,7 @@ export const usePushNotifications = (user: User | null) => {
     try {
       let swRegistration: ServiceWorkerRegistration | undefined;
       if ('serviceWorker' in navigator) {
-        swRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
-        await navigator.serviceWorker.ready;
+        swRegistration = await registerMessagingServiceWorker();
 
         if (swRegistration.waiting) {
           swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
