@@ -260,7 +260,7 @@ const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({ t }) => {
         </div>
 
         <p className="mt-8 text-center text-slate-400 text-[10px] font-bold uppercase tracking-widest">
-          v1.1 · © 2026 JobsReport · {t('common.rightsReserved') || 'Tutti i diritti riservati'}
+          v2.0 · © 2026 JobsReport · {t('common.rightsReserved') || 'Tutti i diritti riservati'}
         </p>
       </div>
     </div>
