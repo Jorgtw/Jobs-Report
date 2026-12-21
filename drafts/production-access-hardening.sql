@@ -1,7 +1,7 @@
 -- Draft only. Apply together with the reviewed application release, never to the
 -- existing live app before its replacement is ready. Test before production.
 begin;
-do $ begin
+do $$ begin
   if to_regprocedure('public.can_write_in_current_mode(uuid,text)') is null
      or to_regprocedure('public.can_create_due_to_billing(uuid)') is null
      or to_regprocedure('public.jr2_worker_projects(uuid)') is null
@@ -24,7 +24,7 @@ do $ begin
       and position('can_write_in_current_mode' in pg_get_functiondef(p.oid))>0
       and position('can_create_due_to_billing' in pg_get_functiondef(p.oid))>0
   ) then raise exception 'Report guards are missing'; end if;
-end $;
+end $$;
 alter table public.project_worker_compensations
   drop constraint project_worker_compensations_method_check;
 alter table public.project_worker_compensations
