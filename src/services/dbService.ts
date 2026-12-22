@@ -828,6 +828,7 @@ class DBService {
       phone: c.phone || '',
       email: c.email || '',
       vatNumber: c.vat_number || '',
+      logoData: c.logo_url || '',
       city: c.city || '',
       country: c.country || '',
       createdAt: new Date(c.created_at).getTime(),
@@ -923,6 +924,11 @@ class DBService {
       .eq('status', 'active');
     if (error || !data) return [];
     return data.map((w: any) => w.email).filter(Boolean);
+  }
+
+  async updateCompanyLogo(companyId: string, logoData: string) {
+    const { error } = await supabase.rpc('update_company_logo_v1', { p_company_id: companyId, p_logo_data: logoData });
+    if (error) throw error;
   }
 
   async updateCompanyDetails(id: string, details: { name?: string; address?: string; phone?: string; email?: string; vatNumber?: string; city?: string; country?: string }) {

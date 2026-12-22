@@ -1485,22 +1485,29 @@ export const generateInterventionPDF = async (
 
   const hasCompanyData = companyDetails && (companyDetails.name || companyDetails.address || companyDetails.phone || companyDetails.email);
   if (hasCompanyData) {
+    if (companyDetails.logoData?.startsWith('data:image/jpeg;base64,')) {
+      try {
+        const props = doc.getImageProperties(companyDetails.logoData);
+        const ratio = Math.min(35 / props.width, 22 / props.height);
+        doc.addImage(companyDetails.logoData, 'JPEG', pageW - margin - props.width * ratio, y - 2, props.width * ratio, props.height * ratio);
+      } catch (error) { console.warn('Company logo could not be added', error); }
+    }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
     doc.setTextColor(15, 23, 42);
-    doc.text(companyDetails.name || '---', margin, y);
+    doc.text(companyDetails.name || '---', margin, y, { maxWidth: companyDetails.logoData ? contentW - 42 : contentW });
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(71, 85, 105);
     const addrParts = [companyDetails.address, companyDetails.city, companyDetails.country].filter(Boolean).join(', ');
-    if (addrParts) doc.text(addrParts, margin, y + 11);
+    if (addrParts) doc.text(addrParts, margin, y + 11, { maxWidth: companyDetails.logoData ? contentW - 42 : contentW });
     const contactParts = [
       companyDetails.phone ? `Tel: ${companyDetails.phone}` : '',
       companyDetails.email ? `Email: ${companyDetails.email}` : '',
       companyDetails.vatNumber ? `P.IVA/CVR: ${companyDetails.vatNumber}` : '',
     ].filter(Boolean).join('   ');
-    if (contactParts) doc.text(contactParts, margin, y + 17);
+    if (contactParts) doc.text(contactParts, margin, y + 17, { maxWidth: companyDetails.logoData ? contentW - 42 : contentW });
     y += 30;
   } else {
     y += 6;

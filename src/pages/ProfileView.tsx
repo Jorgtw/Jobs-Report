@@ -22,6 +22,8 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onUpdate, t }) => {
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<'profile' | 'company'>(searchParams.get('tab') === 'company' && isAdmin ? 'company' : 'profile');
   const [savedVat, setSavedVat] = useState('');
+  const [companyLogo, setCompanyLogo] = useState('');
+  const [savedLogo, setSavedLogo] = useState('');
 
   useEffect(() => {
     if (isAdmin && searchParams.get('tab') === 'company') setActiveTab('company');
@@ -86,6 +88,8 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onUpdate, t }) => {
         .then(comp => {
           if (comp) {
             setSavedVat(comp.vatNumber || comp.vat_number || '');
+            setCompanyLogo(comp.logoData || '');
+            setSavedLogo(comp.logoData || '');
             setCompanyForm({
               name: comp.name || '',
               email: comp.email || '',
@@ -137,6 +141,42 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onUpdate, t }) => {
     }
   };
 
+  const handleLogoFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setCompanyMessage({ text: t('auth.companyLogoInvalid'), type: 'error' });
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const scale = Math.min(1, 480 / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas unavailable');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const data = canvas.toDataURL('image/jpeg', 0.7);
+        if (data.length > 100000) throw new Error('Logo too large');
+        setCompanyLogo(data);
+        setCompanyMessage({ text: '', type: '' });
+      } catch {
+        setCompanyMessage({ text: t('auth.companyLogoInvalid'), type: 'error' });
+      } finally { URL.revokeObjectURL(objectUrl); }
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      setCompanyMessage({ text: t('auth.companyLogoInvalid'), type: 'error' });
+    };
+    image.src = objectUrl;
+  };
+
   const handleCompanyUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user.companyId) return;
@@ -153,6 +193,10 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onUpdate, t }) => {
         ...(!savedVat && companyForm.vatNumber.trim() ? { vatNumber: companyForm.vatNumber.trim() } : {})
       });
 
+      if (companyLogo !== savedLogo) {
+        await db.updateCompanyLogo(user.companyId, companyLogo);
+        setSavedLogo(companyLogo);
+      }
       setSavedVat(companyForm.vatNumber.trim());
       if (user.companyName !== companyForm.name) {
         const updatedUser = { ...user, companyName: companyForm.name };
@@ -375,6 +419,14 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onUpdate, t }) => {
 
           <form onSubmit={handleCompanyUpdate} className="space-y-6">
             <p className="text-sm text-slate-500">{t('auth.completeProfileLater')}</p>
+            <div className="space-y-2 rounded-xl border border-slate-200 p-4">
+              <label htmlFor="company-logo" className="block text-sm font-semibold text-slate-700">{t('auth.companyLogo')}</label>
+              <p className="text-xs text-slate-500">{t('auth.companyLogoHint')}</p>
+              {companyLogo && <img src={companyLogo} alt={t('auth.companyLogo')} className="h-20 max-w-full object-contain object-left" />}
+              <input id="company-logo" type="file" accept="image/png,image/jpeg" onChange={handleLogoFile} disabled={isDemoAccount || companyLoading} className="block w-full text-sm" />
+              {companyLogo && <button type="button" onClick={() => setCompanyLogo('')} disabled={isDemoAccount || companyLoading} className="text-sm text-red-600 underline">{t('auth.companyLogoRemove')}</button>}
+            </div>
+
             <div>
               <label htmlFor="company-vat" className="mb-2 block text-sm font-semibold text-slate-700">{t('auth.vatNumber')}</label>
               <input id="company-vat" value={companyForm.vatNumber} onChange={e => setCompanyForm({ ...companyForm, vatNumber: e.target.value })} disabled={isDemoAccount || companyLoading || !!savedVat} className="w-full rounded-xl bg-slate-50 px-4 py-3 disabled:text-slate-500" />

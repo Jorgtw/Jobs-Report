@@ -1,4 +1,8 @@
 export const auth = {
+  companyLogo: "Şirket logosu",
+  companyLogoHint: "Bir JPG veya PNG resmi seçin (en fazla 5 MB). Belgeler için küçültülür.",
+  companyLogoRemove: "Logoyu kaldır",
+  companyLogoInvalid: "5 MB altında geçerli bir JPG veya PNG resmi seçin.",
   updatePassword: "Şifreyi güncelle",
   demoNoAction: "Bu işlem demo modunda kullanılamaz.",
   profileDetails: "Profil bilgileri",

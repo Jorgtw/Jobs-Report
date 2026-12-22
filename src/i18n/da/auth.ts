@@ -1,4 +1,8 @@
 export const auth = {
+  companyLogo: "Firmalogo",
+  companyLogoHint: "Vælg et JPG- eller PNG-billede (højst 5 MB). Det tilpasses til dokumenter.",
+  companyLogoRemove: "Fjern logo",
+  companyLogoInvalid: "Vælg et gyldigt JPG- eller PNG-billede på under 5 MB.",
   updatePassword: "Opdater adgangskode",
   demoNoAction: "Denne handling er ikke tilgængelig i demotilstand.",
   profileDetails: "Profiloplysninger",

@@ -1,4 +1,8 @@
 export const auth = {
+  companyLogo: "Logo aziendale",
+  companyLogoHint: "Seleziona un’immagine JPG o PNG (massimo 5 MB). Sarà ridotta per i documenti.",
+  companyLogoRemove: "Rimuovi logo",
+  companyLogoInvalid: "Seleziona un’immagine JPG o PNG valida, di dimensioni inferiori a 5 MB.",
   updatePassword: "Aggiorna password",
   demoNoAction: "Operazione non disponibile in modalità demo.",
   profileDetails: "Dettagli del profilo",
