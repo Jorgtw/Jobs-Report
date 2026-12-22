@@ -585,6 +585,11 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
             </div>
           </section>
 
+          <label className="flex items-start gap-3 p-4 bg-white border border-slate-200 rounded-xl cursor-pointer">
+            <input type="checkbox" checked={technicianConfirmed} onChange={e => setTechnicianConfirmed(e.target.checked)} className="mt-1" />
+            <span className="text-sm text-slate-700">{t('reports.interventionTechnicianConfirm')}</span>
+          </label>
+
           {/* Section 6: Signature */}
           <section>
             <div className="flex justify-between items-end mb-3">
@@ -618,11 +623,6 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
               </div>
             </div>
           </section>
-
-          <label className="flex items-start gap-3 p-4 bg-white border border-slate-200 rounded-xl cursor-pointer">
-            <input type="checkbox" checked={technicianConfirmed} onChange={e => setTechnicianConfirmed(e.target.checked)} className="mt-1" />
-            <span className="text-sm text-slate-700">{t('reports.interventionTechnicianConfirm')}</span>
-          </label>
 
           {/* Action Button */}
           <div className="pt-4 border-t">
