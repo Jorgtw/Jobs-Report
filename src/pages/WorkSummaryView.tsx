@@ -212,8 +212,10 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
         };
       });
 
+      const companyDetails = user.companyId ? await db.getCompanyDetails(user.companyId) : null;
       const config: ReportBuilderConfig = {
-        companyName: user.companyName || 'Azienda',
+        companyName: companyDetails?.name || user.companyName || 'Azienda',
+        companyDetails: companyDetails || undefined,
         generatedBy: user.name || 'Operatore',
         filtersApplied: activeFilters,
         includeEconomicData: ['superadmin', 'admin', 'supervisor'].includes(user.role?.toLowerCase() || ''),

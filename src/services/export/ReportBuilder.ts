@@ -42,6 +42,7 @@ export interface ReportProjectConfig {
 
 export interface ReportBuilderConfig {
   companyName: string;
+  companyDetails?: { address?: string; city?: string; country?: string; phone?: string; email?: string; vatNumber?: string; logoData?: string };
   clientName?: string;
   projectName?: string;
   generatedBy: string;
@@ -71,6 +72,7 @@ export class WorkSummaryReportBuilder {
     const document: ReportDocument = {
       metadata: {
         companyName: this.config.companyName,
+        companyDetails: this.config.companyDetails,
         clientName: this.config.clientName,
         projectName: this.config.projectName,
         reportContext: this.t('reports.workSummary'),

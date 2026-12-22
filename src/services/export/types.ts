@@ -5,6 +5,7 @@ export interface ReportDocument {
 
 export interface ReportMetadata {
   companyName: string;
+  companyDetails?: { address?: string; city?: string; country?: string; phone?: string; email?: string; vatNumber?: string; logoData?: string };
   clientName?: string;
   projectName?: string;
   reportContext: string;
