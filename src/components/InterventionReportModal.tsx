@@ -17,6 +17,7 @@ interface InterventionReportModalProps {
     satisfaction: 'yes' | 'no' | null;
     photos: string[];
     signature: string;
+    technicianConfirmed: boolean;
   }) => Promise<void>;
 }
 
@@ -70,6 +71,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
   const [satisfaction, setSatisfaction] = useState<'yes' | 'no' | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
   const [hasSigned, setHasSigned] = useState<boolean>(false);
+  const [technicianConfirmed, setTechnicianConfirmed] = useState(false);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
 
   // Aggregated calculations for live preview before signing
@@ -86,7 +88,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
     const sortedDates = selectedReports.map(r => r.date).filter(Boolean).sort();
     const minDateStr = sortedDates[0] ? formatDateEU(sortedDates[0]) : '---';
     const maxDateStr = sortedDates[sortedDates.length - 1] ? formatDateEU(sortedDates[sortedDates.length - 1]) : '---';
-    const periodStr = minDateStr === maxDateStr ? minDateStr : `${minDateStr} — ${maxDateStr}`;
+    const periodStr = minDateStr === maxDateStr ? minDateStr : `${minDateStr} - ${maxDateStr}`;
 
     const sortedReports = [...selectedReports].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
@@ -235,21 +237,22 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
   };
 
   const handleGenerate = async () => {
-    if (!hasSigned || sigCanvas.current?.isEmpty()) {
-      alert('⚠️ ' + t('reports.complianceSignatureRequired'));
+    if ((!hasSigned || sigCanvas.current?.isEmpty()) && !technicianConfirmed) {
+      alert(t('reports.interventionConfirmationRequired'));
       return;
     }
 
     setIsGenerating(true);
     try {
-      const signatureBase64 = sigCanvas.current?.getCanvas().toDataURL('image/png') || '';
+      const signatureBase64 = hasSigned && !sigCanvas.current?.isEmpty() ? (sigCanvas.current?.getCanvas().toDataURL('image/png') || '') : '';
       await onGenerate({
         description,
         notes,
         isCompleted,
         satisfaction,
         photos,
-        signature: signatureBase64
+        signature: signatureBase64,
+        technicianConfirmed
       });
       onClose();
     } catch (err) {
@@ -274,7 +277,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
             <div>
               <h2 className="text-xl font-black text-slate-900">{t('reports.interventionReport')}</h2>
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                {project?.name || '---'} {client?.name ? `• ${client.name}` : ''}
+                {project?.name || '---'} {client?.name ? ` ${client.name}` : ''}
               </p>
             </div>
           </div>
@@ -319,7 +322,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
                 3. {t('reports.interventionCompleted')}
               </span>
               <div className="flex items-center gap-4">
-                {/* SÌ Button */}
+                {/* S� Button */}
                 <button
                   type="button"
                   onClick={() => setIsCompleted(prev => prev === true ? null : true)}
@@ -429,7 +432,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
               <div className="flex items-center gap-2">
                 <FileText size={16} className="text-indigo-600" />
                 <h3 className="text-xs font-black text-indigo-900 uppercase tracking-wider">
-                  {t('reports.workSummary')} — {t('reports.workPeriod')}: <span className="text-indigo-700">{periodStr}</span>
+                  {t('reports.workSummary')} - {t('reports.workPeriod')}: <span className="text-indigo-700">{periodStr}</span>
                 </h3>
               </div>
             </div>
@@ -549,7 +552,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
                 5. {t('reports.satisfiedWithIntervention')}
               </span>
               <div className="flex items-center gap-4">
-                {/* SÌ Button */}
+                {/* S� Button */}
                 <button
                   type="button"
                   onClick={() => setSatisfaction(prev => prev === 'yes' ? null : 'yes')}
@@ -586,8 +589,8 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
           <section>
             <div className="flex justify-between items-end mb-3">
               <label className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] block">
-                6. {t('reports.clientSignature')}
-                {hasSigned && <span className="ml-2 text-emerald-500">✓</span>}
+                6. {t('reports.clientSignature')} ({t('reports.interventionOptional')})
+                {hasSigned && <span className="ml-2 text-emerald-500">V</span>}
               </label>
               <button
                 type="button"
@@ -616,14 +619,19 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
             </div>
           </section>
 
+          <label className="flex items-start gap-3 p-4 bg-white border border-slate-200 rounded-xl cursor-pointer">
+            <input type="checkbox" checked={technicianConfirmed} onChange={e => setTechnicianConfirmed(e.target.checked)} className="mt-1" />
+            <span className="text-sm text-slate-700">{t('reports.interventionTechnicianConfirm')}</span>
+          </label>
+
           {/* Action Button */}
           <div className="pt-4 border-t">
             <button
               type="button"
               onClick={handleGenerate}
-              disabled={isGenerating || !hasSigned}
+              disabled={isGenerating || (!hasSigned && !technicianConfirmed)}
               className={`w-full py-4 rounded-2xl font-black shadow-xl transition-all flex items-center justify-center gap-3 disabled:opacity-50 ${
-                hasSigned
+                (hasSigned || technicianConfirmed)
                   ? 'bg-indigo-600 text-white shadow-indigo-200 hover:bg-indigo-700 active:scale-[0.98] cursor-pointer'
                   : 'bg-slate-200 text-slate-400 cursor-not-allowed'
               }`}
@@ -635,9 +643,9 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
               )}
               {t('reports.exportPDF')}
             </button>
-            {!hasSigned && (
+            {!hasSigned && !technicianConfirmed && (
               <p className="text-center text-xs text-slate-400 mt-2">
-                ⚠️ {t('reports.complianceSignatureRequired')}
+                {t('reports.interventionConfirmationRequired')}
               </p>
             )}
           </div>
@@ -646,3 +654,5 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
     </div>
   );
 };
+
+

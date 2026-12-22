@@ -52,16 +52,16 @@ import { ComplianceReportModal } from '../components/ComplianceReportModal';
 import { InterventionReportModal } from '../components/InterventionReportModal';
 const OutputSamplesModal = React.lazy(() => import('../components/OutputSamplesModal').then(m => ({ default: m.OutputSamplesModal })));
 const completedActivitiesLabel: Record<string, string> = {
-  it: 'Attività svolte', en: 'Completed activities', es: 'Actividades realizadas',
-  da: 'Udførte opgaver', pl: 'Wykonane zadania', tr: 'Tamamlanan görevler'
+  it: 'Attivit� svolte', en: 'Completed activities', es: 'Actividades realizadas',
+  da: 'Udf�rte opgaver', pl: 'Wykonane zadania', tr: 'Tamamlanan g�revler'
 };
 const customActivityLabels: Record<string, { placeholder: string; add: string }> = {
-  it: { placeholder: 'Attività aggiuntiva per questo intervento', add: 'Aggiungi attività' },
+  it: { placeholder: 'Attivit� aggiuntiva per questo intervento', add: 'Aggiungi attivit�' },
   en: { placeholder: 'Additional activity for this visit', add: 'Add activity' },
-  es: { placeholder: 'Actividad adicional para esta intervención', add: 'Añadir actividad' },
-  da: { placeholder: 'Ekstra aktivitet for dette besøg', add: 'Tilføj aktivitet' },
-  pl: { placeholder: 'Dodatkowa czynność dla tej wizyty', add: 'Dodaj czynność' },
-  tr: { placeholder: 'Bu ziyaret için ek etkinlik', add: 'Etkinlik ekle' }
+  es: { placeholder: 'Actividad adicional para esta intervenci�n', add: 'A�adir actividad' },
+  da: { placeholder: 'Ekstra aktivitet for dette bes�g', add: 'Tilf�j aktivitet' },
+  pl: { placeholder: 'Dodatkowa czynnosc dla tej wizyty', add: 'Dodaj czynnosc' },
+  tr: { placeholder: 'Bu ziyaret i�in ek etkinlik', add: 'Etkinlik ekle' }
 };
 
 interface ReportsViewProps {
@@ -1010,7 +1010,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
               activeInterventionClient,
               companyDetails,
               personnel,
-              modalData,
+              { ...modalData, technicianName: user.name },
               lang
             );
           }}
@@ -1022,4 +1022,6 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
 };
 
 export default ReportsView;
+
+
 
