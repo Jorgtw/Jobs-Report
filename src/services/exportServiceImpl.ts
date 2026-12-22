@@ -1485,30 +1485,39 @@ export const generateInterventionPDF = async (
 
   const hasCompanyData = companyDetails && (companyDetails.name || companyDetails.address || companyDetails.phone || companyDetails.email);
   if (hasCompanyData) {
-    if (companyDetails.logoData?.startsWith('data:image/jpeg;base64,')) {
+    const headerTop = y;
+    const logo = companyDetails.logoData?.startsWith('data:image/jpeg;base64,') ? companyDetails.logoData : '';
+    if (logo) {
       try {
-        const props = doc.getImageProperties(companyDetails.logoData);
+        const props = doc.getImageProperties(logo);
         const ratio = Math.min(35 / props.width, 22 / props.height);
-        doc.addImage(companyDetails.logoData, 'JPEG', pageW - margin - props.width * ratio, y - 2, props.width * ratio, props.height * ratio);
+        doc.addImage(logo, 'JPEG', pageW - margin - props.width * ratio, headerTop - 2, props.width * ratio, props.height * ratio);
       } catch (error) { console.warn('Company logo could not be added', error); }
     }
+    const width = logo ? contentW - 42 : contentW;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
     doc.setTextColor(15, 23, 42);
-    doc.text(companyDetails.name || '---', margin, y, { maxWidth: companyDetails.logoData ? contentW - 42 : contentW });
-
+    const nameLines = doc.splitTextToSize(companyDetails.name || '---', width);
+    doc.text(nameLines, margin, y);
+    y += nameLines.length * 5 + 2;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(71, 85, 105);
     const addrParts = [companyDetails.address, companyDetails.city, companyDetails.country].filter(Boolean).join(', ');
-    if (addrParts) doc.text(addrParts, margin, y + 11, { maxWidth: companyDetails.logoData ? contentW - 42 : contentW });
     const contactParts = [
       companyDetails.phone ? `Tel: ${companyDetails.phone}` : '',
       companyDetails.email ? `Email: ${companyDetails.email}` : '',
       companyDetails.vatNumber ? `P.IVA/CVR: ${companyDetails.vatNumber}` : '',
     ].filter(Boolean).join('   ');
-    if (contactParts) doc.text(contactParts, margin, y + 17, { maxWidth: companyDetails.logoData ? contentW - 42 : contentW });
-    y += 30;
+    for (const value of [addrParts, contactParts]) {
+      if (value) {
+        const lines = doc.splitTextToSize(value, width);
+        doc.text(lines, margin, y);
+        y += lines.length * 4 + 1;
+      }
+    }
+    y = Math.max(y + 5, headerTop + 26);
   } else {
     y += 6;
   }
