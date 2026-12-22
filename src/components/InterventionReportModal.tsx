@@ -88,7 +88,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
     const sortedDates = selectedReports.map(r => r.date).filter(Boolean).sort();
     const minDateStr = sortedDates[0] ? formatDateEU(sortedDates[0]) : '---';
     const maxDateStr = sortedDates[sortedDates.length - 1] ? formatDateEU(sortedDates[sortedDates.length - 1]) : '---';
-    const periodStr = minDateStr === maxDateStr ? minDateStr : `${minDateStr} - ${maxDateStr}`;
+    const periodStr = minDateStr === maxDateStr ? minDateStr : `${minDateStr} — ${maxDateStr}`;
 
     const sortedReports = [...selectedReports].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
@@ -277,7 +277,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
             <div>
               <h2 className="text-xl font-black text-slate-900">{t('reports.interventionReport')}</h2>
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                {project?.name || '---'} {client?.name ? ` ${client.name}` : ''}
+                {project?.name || '---'} {client?.name ? `• ${client.name}` : ''}
               </p>
             </div>
           </div>
@@ -322,7 +322,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
                 3. {t('reports.interventionCompleted')}
               </span>
               <div className="flex items-center gap-4">
-                {/* S� Button */}
+                {/* SÌ Button */}
                 <button
                   type="button"
                   onClick={() => setIsCompleted(prev => prev === true ? null : true)}
@@ -432,7 +432,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
               <div className="flex items-center gap-2">
                 <FileText size={16} className="text-indigo-600" />
                 <h3 className="text-xs font-black text-indigo-900 uppercase tracking-wider">
-                  {t('reports.workSummary')} - {t('reports.workPeriod')}: <span className="text-indigo-700">{periodStr}</span>
+                  {t('reports.workSummary')} — {t('reports.workPeriod')}: <span className="text-indigo-700">{periodStr}</span>
                 </h3>
               </div>
             </div>
@@ -552,7 +552,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
                 5. {t('reports.satisfiedWithIntervention')}
               </span>
               <div className="flex items-center gap-4">
-                {/* S� Button */}
+                {/* SÌ Button */}
                 <button
                   type="button"
                   onClick={() => setSatisfaction(prev => prev === 'yes' ? null : 'yes')}
@@ -590,7 +590,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
             <div className="flex justify-between items-end mb-3">
               <label className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] block">
                 6. {t('reports.clientSignature')} ({t('reports.interventionOptional')})
-                {hasSigned && <span className="ml-2 text-emerald-500">V</span>}
+                {hasSigned && <span className="ml-2 text-emerald-500">✓</span>}
               </label>
               <button
                 type="button"
@@ -654,5 +654,3 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
     </div>
   );
 };
-
-

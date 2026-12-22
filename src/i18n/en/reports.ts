@@ -1,6 +1,6 @@
 export const reports = {
   projectHourlyRate: 'Hourly rate for this project',
-  projectHourlyRateDefault: 'Blank: worker's default rate',
+  projectHourlyRateDefault: 'Blank: worker’s default rate',
   compensationMethod: "Compensation method",
   compensationHourly: "Hourly",
   compensationPerUnit: "Per unit",
@@ -11,7 +11,7 @@ export const reports = {
   completedQuantity: "Completed quantity",
   workerCompensation: "Worker compensation",
   compensationCost: "Compensation",
-  fixedCompensationHelp: "Fixed compensation is recognized on the worker's first report in the project.",
+  fixedCompensationHelp: "Fixed compensation is recognized on the worker’s first report in the project.",
 
   summaryTitle: "Work Summary",
   title: "Work Reports",
@@ -198,5 +198,3 @@ export const reports = {
   addPhotoGallery: "Gallery",
   maxPhotosReached: "Maximum 3 photos allowed"
 } as const;
-
-

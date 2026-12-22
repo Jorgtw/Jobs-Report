@@ -274,8 +274,8 @@ export const exportToExcel = async (exportRows: any[], lang: Language) => {
     console.error("Excel export error:", err);
     const alertMsg = lang === 'it' ? "Errore scaricando l'Excel: " :
                     (lang === 'es' ? "Error al descargar el Excel: " :
-                    (lang === 'pl' ? "Blad podczas pobierania programu Excel: " :
-                    (lang === 'tr' ? "Excel indirilirken hata olustu: " :
+                    (lang === 'pl' ? "Błąd podczas pobierania programu Excel: " :
+                    (lang === 'tr' ? "Excel indirilirken hata oluştu: " :
                     (lang === 'da' ? "Fejl under download af Excel: " :
                     "Error downloading Excel: "))));
     alert(alertMsg + err.message);
@@ -377,20 +377,20 @@ const workerExportI18n: Record<string, {
   es: {
     title: 'INFORME DE EMPLEADO',
     worker: 'Empleado',
-    period: 'Per�odo',
+    period: 'Período',
     company: 'Empresa',
     generatedOn: 'Generado el',
     date: 'Fecha',
     client: 'Cliente',
     project: 'Proyecto/Obra',
-    description: 'Descripci�n',
+    description: 'Descripción',
     ordinary: 'Ordinarias',
     overtime: 'Extras',
     festive: 'Festivas',
     night: 'Nocturnas',
     total: 'Total',
     grandTotal: 'TOTAL GENERAL',
-    page: 'P�gina',
+    page: 'Página',
     of: 'de'
   },
   pl: {
@@ -405,23 +405,23 @@ const workerExportI18n: Record<string, {
     description: 'Opis',
     ordinary: 'Standardowe',
     overtime: 'Nadgodziny',
-    festive: 'Swiateczne',
+    festive: 'Świąteczne',
     night: 'Nocne',
     total: 'Suma',
-    grandTotal: 'SUMA CALKOWITA',
+    grandTotal: 'SUMA CAŁKOWITA',
     page: 'Strona',
     of: 'z'
   },
   tr: {
-    title: '�ALISAN RAPORU',
-    worker: '�al�san',
-    period: 'D�nem',
-    company: 'Sirket',
-    generatedOn: 'Olusturulma tarihi',
+    title: 'ÇALIŞAN RAPORU',
+    worker: 'Çalışan',
+    period: 'Dönem',
+    company: 'Şirket',
+    generatedOn: 'Oluşturulma tarihi',
     date: 'Tarih',
-    client: 'M�steri',
-    project: 'Proje/Santiye',
-    description: 'A��klama',
+    client: 'Müşteri',
+    project: 'Proje/Şantiye',
+    description: 'Açıklama',
     ordinary: 'Normal',
     overtime: 'Fazla mesai',
     festive: 'Tatil',
@@ -902,8 +902,8 @@ export const exportWorkerToExcel = async (
     console.error("Worker Excel export error:", err);
     const alertMsg = lang === 'it' ? "Errore scaricando l'Excel: " :
                     (lang === 'es' ? "Error al descargar el Excel: " :
-                    (lang === 'pl' ? "Blad podczas pobierania programu Excel: " :
-                    (lang === 'tr' ? "Excel indirilirken hata olustu: " :
+                    (lang === 'pl' ? "Błąd podczas pobierania programu Excel: " :
+                    (lang === 'tr' ? "Excel indirilirken hata oluştu: " :
                     (lang === 'da' ? "Fejl under download af Excel: " :
                     "Error downloading Excel: "))));
     alert(alertMsg + err.message);
@@ -946,7 +946,7 @@ export const generateCompliancePDF = async (
   doc.text('COMPLIANCE REPORT', margin, 11);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
-  doc.text(`${dateStr}    ${timeStr}`, margin, 19);
+  doc.text(`${dateStr}  •  ${timeStr}`, margin, 19);
   doc.text(`#${(report.id || '').substring(0, 8).toUpperCase()}`, pageW - margin, 19, { align: 'right' });
 
   let y = 34;
@@ -1120,7 +1120,7 @@ export const generateCompliancePDF = async (
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
   doc.setTextColor(100, 116, 139);
-  doc.text(`${report.clientName || 'Cliente'}  -  ${reportDateEU}`, margin, y + 4);
+  doc.text(`${report.clientName || 'Cliente'}  —  ${reportDateEU}`, margin, y + 4);
 
   if (photos && photos.length > 0) {
     doc.addPage();
@@ -1166,8 +1166,8 @@ export const generateCompliancePDF = async (
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
     const footerY = doc.internal.pageSize.getHeight() - 7;
-    const compFooter = report.companyName ? `${report.companyName}    ` : '';
-    doc.text(`${compFooter}JobsReport    ${report.projectName}    ${dateStr}`, margin, footerY);
+    const compFooter = report.companyName ? `${report.companyName}  •  ` : '';
+    doc.text(`${compFooter}JobsReport  •  ${report.projectName}  •  ${dateStr}`, margin, footerY);
     doc.text(`${i} / ${totalPages}`, pageW - margin, footerY, { align: 'right' });
   }
 
@@ -1202,7 +1202,7 @@ export const sendComplianceReportEmail = async (
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         to: emailsToNotify,
-        subject: `[JobsReport] Compliance Report - ${report.projectName} - ${reportDateEU}`,
+        subject: `[JobsReport] Compliance Report — ${report.projectName} — ${reportDateEU}`,
         companyName: report.companyName || '',
         projectName: report.projectName || '',
         clientName: report.clientName || '',
@@ -1253,8 +1253,8 @@ export const exportReportExcel = async (companyId: string, filters: any, lang: L
     console.error("Backend Excel export error:", err);
     const alertMsg = lang === 'it' ? "Errore scaricando il report Excel: " :
                     (lang === 'es' ? "Error al descargar el Excel: " :
-                    (lang === 'pl' ? "Blad podczas pobierania programu Excel: " :
-                    (lang === 'tr' ? "Excel indirilirken hata olustu: " :
+                    (lang === 'pl' ? "Błąd podczas pobierania programu Excel: " :
+                    (lang === 'tr' ? "Excel indirilirken hata oluştu: " :
                     (lang === 'da' ? "Fejl under download af Excel: " :
                     "Error downloading Excel: "))));
     alert(alertMsg + (err.message || ""));
@@ -1281,7 +1281,7 @@ export const exportInvoiceToPDF = async (
 
   doc.setFontSize(12);
   doc.setTextColor(50);
-  doc.text(`Allegato N�: ${reportNumber}`, 14, 30);
+  doc.text(`Allegato N°: ${reportNumber}`, 14, 30);
   doc.text(`Data Emissione: ${new Date().toLocaleDateString(locale)}`, 14, 36);
 
   doc.text(`Cliente: ${client?.name || ''}`, 14, 46);
@@ -1307,7 +1307,7 @@ export const exportInvoiceToPDF = async (
     let exp = 0;
     r.expenses?.forEach((e: any) => {
       // Per V1: tutte le spese vengono sommate in base al tipo (o tutto in extra se non distinguiamo)
-      // Senza category, sommiamo tutto in "Altre spese" per semplicit�
+      // Senza category, sommiamo tutto in "Altre spese" per semplicità
       exp += Number(e.amount) || 0;
     });
 
@@ -1348,7 +1348,7 @@ export const exportInvoiceToPDF = async (
 
   doc.setTextColor(50);
   doc.text(`Totale Ore: ${NumberFormat.format(totalHoursSum)}`, 14, finalY + 8);
-  // doc.text(`Totale Materiali: ? ${NumberFormat.format(totalMatsSum)}`, 14, finalY + 14);
+  // doc.text(`Totale Materiali: € ${NumberFormat.format(totalMatsSum)}`, 14, finalY + 14);
   doc.text(`Totale Spese: ${NumberFormat.format(totalExpSum)}`, 14, finalY + 14);
 
   const fileName = `${reportNumber}.pdf`;
@@ -1367,7 +1367,7 @@ export const exportInvoiceToExcel = async (
   const rows = [];
   const reportNumber = `ALL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-  rows.push(['Allegato N�', reportNumber]);
+  rows.push(['Allegato N°', reportNumber]);
   rows.push(['Data Emissione', new Date().toLocaleDateString(locale)]);
   rows.push(['Cliente', client?.name || '']);
   if (client?.vatNumber) {
@@ -1467,7 +1467,7 @@ export const generateInterventionPDF = async (
   const sortedDates = reports.map(r => r.date).filter(Boolean).sort();
   const minDateStr = sortedDates[0] ? formatDateEU(sortedDates[0]) : '---';
   const maxDateStr = sortedDates[sortedDates.length - 1] ? formatDateEU(sortedDates[sortedDates.length - 1]) : '---';
-  const periodStr = minDateStr === maxDateStr ? minDateStr : `${minDateStr} - ${maxDateStr}`;
+  const periodStr = minDateStr === maxDateStr ? minDateStr : `${minDateStr} — ${maxDateStr}`;
 
   // Header Banner
   doc.setFillColor(79, 70, 229);
@@ -1478,7 +1478,7 @@ export const generateInterventionPDF = async (
   doc.text((t('reports.interventionReport') || 'RAPPORTO INTERVENTO').toUpperCase(), margin, 11);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
-  doc.text(`${dateStr}    ${timeStr}`, margin, 19);
+  doc.text(`${dateStr}  •  ${timeStr}`, margin, 19);
   doc.text(`#INT-${(project?.id || '').substring(0, 6).toUpperCase()}`, pageW - margin, 19, { align: 'right' });
 
   let y = 34;
@@ -1553,8 +1553,8 @@ export const generateInterventionPDF = async (
   reports.forEach(r => (r.extraWork || []).forEach((extra: any) => taskRows.push([formatDateEU(r.date), `Extra: ${extra.description}`])));
   if (taskRows.length > 0) {
     const labels: Record<string, string> = {
-      it: 'Attivit� svolte', en: 'Completed activities', es: 'Actividades realizadas',
-      da: 'Udf�rte opgaver', pl: 'Wykonane zadania', tr: 'Tamamlanan g�revler'
+      it: 'Attività svolte', en: 'Completed activities', es: 'Actividades realizadas',
+      da: 'Udførte opgaver', pl: 'Wykonane zadania', tr: 'Tamamlanan görevler'
     };
     autoTable(doc, {
       startY: y,
@@ -1829,7 +1829,7 @@ export const generateInterventionPDF = async (
     doc.text('X', yesBoxX + 0.8, y - 0.3);
   }
   doc.setFont('helvetica', 'normal');
-  doc.text((t('common.yes') || 'S�').toUpperCase(), yesBoxX + 5.5, y);
+  doc.text((t('common.yes') || 'SÌ').toUpperCase(), yesBoxX + 5.5, y);
 
   const noBoxX = yesBoxX + 25;
   doc.rect(noBoxX, y - 3, 3.5, 3.5);
@@ -1861,7 +1861,7 @@ export const generateInterventionPDF = async (
     doc.text('X', satYesBoxX + 0.8, y - 0.3);
   }
   doc.setFont('helvetica', 'normal');
-  doc.text((t('common.yes') || 'S�').toUpperCase(), satYesBoxX + 5.5, y);
+  doc.text((t('common.yes') || 'SÌ').toUpperCase(), satYesBoxX + 5.5, y);
 
   const satNoBoxX = satYesBoxX + 25;
   doc.rect(satNoBoxX, y - 3, 3.5, 3.5);
@@ -1902,7 +1902,7 @@ export const generateInterventionPDF = async (
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
   doc.setTextColor(100, 116, 139);
-  doc.text(`${client?.name || 'Cliente'}  -  ${maxDateStr}`, margin, y + 4);
+  doc.text(`${client?.name || 'Cliente'}  —  ${maxDateStr}`, margin, y + 4);
   }
   if (modalData.technicianConfirmed) {
     y += 9;
@@ -1985,17 +1985,15 @@ export const generateInterventionPDF = async (
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
     const footerY = doc.internal.pageSize.getHeight() - 7;
-    const compFooter = companyDetails?.name ? `${companyDetails.name}    ` : '';
-    doc.text(`${compFooter}JobsReport    ${project?.name || 'Rapporto Intervento'}    ${dateStr}`, margin, footerY);
+    const compFooter = companyDetails?.name ? `${companyDetails.name}  •  ` : '';
+    doc.text(`${compFooter}JobsReport  •  ${project?.name || 'Rapporto Intervento'}  •  ${dateStr}`, margin, footerY);
     doc.text(`${i} / ${totalPages}`, pageW - margin, footerY, { align: 'right' });
   }
 
   const cleanProjName = (project?.name || 'Intervento').replace(/\s+/g, '_');
-  const fileName = `Rapporto_Intervento_${periodStr.replace(/\//g, '-').replace(/\s+-\s+/g, '_a_')}_${cleanProjName}.pdf`;
+  const fileName = `Rapporto_Intervento_${periodStr.replace(/\//g, '-').replace(/\s+—\s+/g, '_a_')}_${cleanProjName}.pdf`;
   const pdfBlob = doc.output('blob');
   await saveAndShareFile(pdfBlob, fileName, 'application/pdf');
   return pdfBlob;
 };
-
-
 
