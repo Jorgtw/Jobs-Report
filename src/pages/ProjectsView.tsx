@@ -344,7 +344,7 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
                   <p className="text-sm text-slate-500">{t('reports.fixedCompensationHelp')}</p>
                   {personnel.filter(w => formData.assignedWorkerIds.length === 0 || formData.assignedWorkerIds.includes(w.id)).map(w => (
                     <div key={w.id} className="rounded border p-3"><div className="font-semibold mb-2">{w.name}</div>
-                      <WorkerCompensationFields value={formData.workerCompensations[w.id] || { method: 'HOURLY' }} onChange={terms => setFormData(f => ({ ...f, workerCompensations: { ...f.workerCompensations, [w.id]: terms } }))} />
+                      <WorkerCompensationFields defaultHourlyRate={w.hourlyRate} value={formData.workerCompensations[w.id] || { method: 'HOURLY' }} onChange={terms => setFormData(f => ({ ...f, workerCompensations: { ...f.workerCompensations, [w.id]: terms } }))} />
                     </div>
                   ))}
                 </div>}</div>
@@ -461,3 +461,4 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
 };
 
 export default ProjectsView;
+
