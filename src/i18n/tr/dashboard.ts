@@ -1,4 +1,10 @@
 export const dashboard = {
+  homeActions: "Ana işlemler",
+  homeActiveProjects: "Aktif projeler",
+  homePendingReports: "Kontrol edilecek raporlar",
+  homePendingHours: "Kontrol edilecek saatler",
+  homeShowFinancial: "Mali verileri göster",
+  homeAllPeriods: "Tüm dönemlere ait mali veriler.",
   firstStepsTitle: "İlk adımlar",
   firstStepsHint: "Tamamladığınız adımları işaretleyin. İşaretler yalnızca bu cihazda saklanır.",
   firstStepsHide: "Rehberi gizle",

@@ -129,15 +129,21 @@ const CompactDashboard: React.FC<{ user: User }> = ({ user }) => {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-2.5">
-        <SmallStat label={t('common.projects')} value={stats.activeProjects} to="/projects" icon={Briefcase} isLoading={loading} />
-        <SmallStat label={t('common.reports')} value={stats.pendingReports} to="/reports" icon={FileText} isLoading={loading} />
-        <SmallStat label={t('common.hours')} value={stats.pendingHours.toLocaleString(localeMap[lang], { maximumFractionDigits: 1 })} to="/reports" icon={Clock} isLoading={loading} />
+        <SmallStat label={t('dashboard.homeActiveProjects')} value={stats.activeProjects} to="/projects" icon={Briefcase} isLoading={loading} />
+        <SmallStat label={t('dashboard.homePendingReports')} value={stats.pendingReports} to="/reports" icon={FileText} isLoading={loading} />
+        <SmallStat label={t('dashboard.homePendingHours')} value={stats.pendingHours.toLocaleString(localeMap[lang], { maximumFractionDigits: 1 })} to="/reports" icon={Clock} isLoading={loading} />
+      </div>
+      <details className="mt-2">
+        <summary className="cursor-pointer text-xs font-semibold text-blue-700">{t('dashboard.homeShowFinancial')}</summary>
+        <p className="mt-2 text-xs text-slate-600">{t('dashboard.homeAllPeriods')}</p>
+        <div className="mt-2 grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-2.5">
         <SmallStat label={t('reports.summaryPersonnelCost')} value={formatNum(stats.totalPersonnelCost)} to="/work-summary" valueColor="text-amber-600" icon={Users} isLoading={loading} />
         <SmallStat label={t('reports.totalExpenses')} value={formatNum(stats.totalExpenses)} to="/work-summary" valueColor="text-rose-600" icon={TrendingDown} isLoading={loading} />
         <SmallStat label={t('reports.summaryTotalGeneral')} value={formatNum(stats.totalCost)} to="/work-summary" valueColor="text-red-600" icon={Wallet} isLoading={loading} />
         <SmallStat label={t('reports.workValue')} value={formatNum(stats.totalWorkValue)} to="/work-summary" valueColor="text-blue-600" icon={Briefcase} isLoading={loading} />
         <SmallStat label={t('dashboard.margin')} value={formatNum(stats.pendingMargin)} to="/work-summary" valueColor={stats.pendingMargin >= 0 ? "text-emerald-600" : "text-rose-600"} icon={TrendingUp} isLoading={loading} />
-      </div>
+        </div>
+      </details>
       {stats.hasUndecidedExtraPay && <p className="mt-2 text-xs text-amber-800">{extraCostUndecidedLabel(lang)}</p>}
     </div>
   );
@@ -259,6 +265,14 @@ const HomeView: React.FC<HomeViewProps> = ({ user, isSuperAdmin }) => {
         </div>
       </div>
 
+      {!isSuperAdmin && (
+        <nav aria-label={t('dashboard.homeActions')} className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {authService.can(user, 'create', 'reports') && <Link to="/reports?start=new" className="flex items-center justify-between rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white hover:bg-blue-700"><span className="flex items-center gap-2"><Plus size={18} />{t('reports.new')}</span><ChevronRight size={16} /></Link>}
+          {authService.can(user, 'read', 'projects') && <Link to="/projects" className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:border-blue-400"><span className="flex items-center gap-2"><Briefcase size={18} />{t('common.projects')}</span><ChevronRight size={16} /></Link>}
+          {authService.can(user, 'approve', 'reports') && <Link to="/work-summary" className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:border-blue-400"><span className="flex items-center gap-2"><ClipboardList size={18} />{t('common.workSummary')}</span><ChevronRight size={16} /></Link>}
+        </nav>
+      )}
+
       {!isSuperAdmin && user.role === 'admin' && user.companyId && (
         <FirstStepsChecklist key={user.companyId + ':' + user.id} companyId={user.companyId} userId={user.id} />
       )}
@@ -290,21 +304,6 @@ const HomeView: React.FC<HomeViewProps> = ({ user, isSuperAdmin }) => {
       {isSuperAdmin ? <SuperAdminDashboard /> : (authService.can(user, 'approve', 'reports') ? <CompactDashboard user={user} /> : (
         <div className="space-y-3">
           <PendingHoursCard user={user} />
-          <Link 
-            to="/reports" 
-            className="bg-blue-600 p-3 rounded-2xl text-white shadow-md shadow-blue-500/5 flex items-center justify-between group hover:bg-blue-700 transition-all mb-4 active:scale-[0.99]"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 bg-white/10 rounded-full flex items-center justify-center backdrop-blur-sm transition-transform group-hover:scale-105">
-                <Plus size={18} />
-              </div>
-              <div className="flex flex-col">
-                <h3 className="text-[12px] font-extrabold uppercase tracking-wider leading-tight">{t('reports.new')}</h3>
-                <p className="text-[9px] font-bold text-blue-100/80 uppercase tracking-widest leading-none mt-0.5">{t('reports.activityManagement')}</p>
-              </div>
-            </div>
-            <ChevronRight size={16} className="text-blue-200/80 group-hover:translate-x-0.5 transition-transform" />
-          </Link>
         </div>
       ))}
 

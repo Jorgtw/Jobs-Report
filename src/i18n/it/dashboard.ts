@@ -1,5 +1,11 @@
 // src/i18n/it/dashboard.ts
 export const dashboard = {
+  homeActions: "Azioni principali",
+  homeActiveProjects: "Progetti attivi",
+  homePendingReports: "Rapportini da verificare",
+  homePendingHours: "Ore da verificare",
+  homeShowFinancial: "Mostra dati economici",
+  homeAllPeriods: "Dati economici relativi a tutti i periodi.",
   firstStepsTitle: "Primi passi",
   firstStepsHint: "Segna ciò che hai completato. Le spunte sono salvate solo su questo dispositivo.",
   firstStepsHide: "Nascondi guida",

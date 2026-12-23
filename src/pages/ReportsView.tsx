@@ -198,6 +198,14 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
     setIsModalOpen(true);
   };
 
+  useEffect(() => {
+    if (searchParams.get('start') !== 'new' || !authService.can(user, 'create', 'reports')) return;
+    handleNewReport();
+    const next = new URLSearchParams(searchParams);
+    next.delete('start');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, user.id]);
+
   const {
     complianceReportToSign,
     closeComplianceReport,

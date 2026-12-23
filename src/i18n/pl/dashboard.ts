@@ -1,4 +1,10 @@
 export const dashboard = {
+  homeActions: "Główne działania",
+  homeActiveProjects: "Aktywne projekty",
+  homePendingReports: "Raporty do sprawdzenia",
+  homePendingHours: "Godziny do sprawdzenia",
+  homeShowFinancial: "Pokaż dane finansowe",
+  homeAllPeriods: "Dane finansowe ze wszystkich okresów.",
   firstStepsTitle: "Pierwsze kroki",
   firstStepsHint: "Zaznacz wykonane kroki. Zaznaczenia są zapisywane tylko na tym urządzeniu.",
   firstStepsHide: "Ukryj poradnik",

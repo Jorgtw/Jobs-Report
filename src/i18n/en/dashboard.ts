@@ -1,4 +1,10 @@
 export const dashboard = {
+  homeActions: "Main actions",
+  homeActiveProjects: "Active projects",
+  homePendingReports: "Reports to review",
+  homePendingHours: "Hours to review",
+  homeShowFinancial: "Show financial data",
+  homeAllPeriods: "Financial data for all periods.",
   firstStepsTitle: "First steps",
   firstStepsHint: "Tick each completed step. Your ticks are saved only on this device.",
   firstStepsHide: "Hide guide",

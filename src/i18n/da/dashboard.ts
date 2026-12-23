@@ -1,4 +1,10 @@
 export const dashboard = {
+  homeActions: "Vigtigste handlinger",
+  homeActiveProjects: "Aktive projekter",
+  homePendingReports: "Rapporter til gennemgang",
+  homePendingHours: "Timer til gennemgang",
+  homeShowFinancial: "Vis økonomiske data",
+  homeAllPeriods: "Økonomiske data for alle perioder.",
   firstStepsTitle: "Kom godt i gang",
   firstStepsHint: "Marker de trin, du har gennemført. Markeringerne gemmes kun på denne enhed.",
   firstStepsHide: "Skjul vejledning",
