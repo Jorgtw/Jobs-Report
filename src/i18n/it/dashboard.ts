@@ -1,5 +1,15 @@
 // src/i18n/it/dashboard.ts
 export const dashboard = {
+  firstStepsTitle: "Primi passi",
+  firstStepsHint: "Segna ciò che hai completato. Le spunte sono salvate solo su questo dispositivo.",
+  firstStepsHide: "Nascondi guida",
+  firstStepsShow: "Mostra i primi passi",
+  firstStepsCompany: "Completa i dati aziendali",
+  firstStepsClient: "Inserisci un cliente",
+  firstStepsPeople: "Aggiungi il personale (facoltativo)",
+  firstStepsProject: "Crea un progetto",
+  firstStepsReport: "Compila il primo rapportino",
+  firstStepsOpen: "Apri",
   // Statistiche (Brief)
   estimatedExpenses: "Spese Previste",
   toInvoice: "Da Fatturare",

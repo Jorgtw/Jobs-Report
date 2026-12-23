@@ -28,6 +28,7 @@ import { User } from '../types';
 import { useTranslation, localeMap } from '../contexts/LanguageContext';
 import { useSubscription } from '../hooks/useSubscription';
 import SuperAdminDashboard from '../components/SuperAdminDashboard';
+import FirstStepsChecklist from '../components/FirstStepsChecklist';
 import { supabase } from '../services/supabase';
 
 // --- Compact Dashboard component ---
@@ -257,6 +258,10 @@ const HomeView: React.FC<HomeViewProps> = ({ user, isSuperAdmin }) => {
           </p>
         </div>
       </div>
+
+      {!isSuperAdmin && user.role === 'admin' && user.companyId && (
+        <FirstStepsChecklist key={user.companyId + ':' + user.id} companyId={user.companyId} userId={user.id} />
+      )}
 
       {!isSuperAdmin && authService.canAccessAdmin(user) && (
         <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-3 sm:p-3.5 mb-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
