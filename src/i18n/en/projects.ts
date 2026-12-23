@@ -1,4 +1,8 @@
 export const projects = {
+  contactsAndNotes: "Contacts and notes",
+  personnelAndAccess: "Personnel and access",
+  accessEveryoneNotice: "If no personnel are selected, all workers can create reports for this project.",
+  accessSelectedNotice: "Selected personnel: {count}.",
   additionalContacts: 'Additional contacts',
   contactName: 'Name',
   contactEmail: 'Email',

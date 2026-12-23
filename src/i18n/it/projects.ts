@@ -1,5 +1,9 @@
 // src/i18n/it/projects.ts
 export const projects = {
+  contactsAndNotes: "Contatti e note",
+  personnelAndAccess: "Personale e accesso",
+  accessEveryoneNotice: "Se non selezioni personale, tutti i collaboratori possono compilare rapportini per questo progetto.",
+  accessSelectedNotice: "Personale selezionato: {count}.",
   additionalContacts: 'Altri contatti',
   contactName: 'Nome',
   contactEmail: 'Email',

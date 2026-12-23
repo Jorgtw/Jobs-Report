@@ -219,17 +219,6 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
                       <textarea rows={2} required value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} className={inputClasses} />
                     </FullWidthField>
                   </div>
-                  <div className="md:col-span-2 space-y-2">
-                    <label className="block text-sm font-bold text-slate-700">{t('projects.checklistTitle')}</label>
-                    {formData.checklist.map((item, index) => (
-                      <div key={item.id} className="flex items-center gap-2">
-                        <input type="checkbox" checked={item.done} aria-label={t('projects.checklistDone')} onChange={e => setFormData(prev => ({ ...prev, checklist: prev.checklist.map((v, i) => i === index ? { ...v, done: e.target.checked } : v) }))} />
-                        <input value={item.text} required aria-label={t('projects.checklistItem')} onChange={e => setFormData(prev => ({ ...prev, checklist: prev.checklist.map((v, i) => i === index ? { ...v, text: e.target.value } : v) }))} className={inputClasses} />
-                        <button type="button" aria-label={t('projects.checklistRemove')} onClick={() => setFormData(prev => ({ ...prev, checklist: prev.checklist.filter((_, i) => i !== index) }))} className="p-2 text-red-600"><Trash2 size={18} /></button>
-                      </div>
-                    ))}
-                    <button type="button" onClick={() => setFormData(prev => ({ ...prev, checklist: [...prev.checklist, { id: crypto.randomUUID(), text: '', done: false }] }))} className="text-blue-600 text-sm font-bold">+ {t('projects.checklistAdd')}</button>
-                  </div>
                   <FullWidthField label={t('projects.address')}>
                     <div className="flex items-center gap-2 min-w-0">
                       <input type="text" value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} className={`${inputClasses} min-w-0 w-full`} />
@@ -240,7 +229,23 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
                       )}
                     </div>
                   </FullWidthField>
-                  {!formData.isInternal && (
+                  <details className="md:col-span-2 rounded-xl border border-slate-200 bg-white p-3" onInvalidCapture={event => { event.currentTarget.open = true; }}>
+                    <summary className="cursor-pointer text-sm font-bold text-slate-700">{t('projects.checklistTitle')} ({formData.checklist.length})</summary>
+                    <div className="mt-3 space-y-3"><div className="md:col-span-2 space-y-2">
+                    <label className="block text-sm font-bold text-slate-700">{t('projects.checklistTitle')}</label>
+                    {formData.checklist.map((item, index) => (
+                      <div key={item.id} className="flex items-center gap-2">
+                        <input type="checkbox" checked={item.done} aria-label={t('projects.checklistDone')} onChange={e => setFormData(prev => ({ ...prev, checklist: prev.checklist.map((v, i) => i === index ? { ...v, done: e.target.checked } : v) }))} />
+                        <input value={item.text} required aria-label={t('projects.checklistItem')} onChange={e => setFormData(prev => ({ ...prev, checklist: prev.checklist.map((v, i) => i === index ? { ...v, text: e.target.value } : v) }))} className={inputClasses} />
+                        <button type="button" aria-label={t('projects.checklistRemove')} onClick={() => setFormData(prev => ({ ...prev, checklist: prev.checklist.filter((_, i) => i !== index) }))} className="p-2 text-red-600"><Trash2 size={18} /></button>
+                      </div>
+                    ))}
+                    <button type="button" onClick={() => setFormData(prev => ({ ...prev, checklist: [...prev.checklist, { id: crypto.randomUUID(), text: '', done: false }] }))} className="text-blue-600 text-sm font-bold">+ {t('projects.checklistAdd')}</button>
+                  </div></div>
+                  </details>
+                  <details className="md:col-span-2 rounded-xl border border-slate-200 bg-white p-3" >
+                    <summary className="cursor-pointer text-sm font-bold text-slate-700">{t('projects.billingType')}</summary>
+                    <div className="mt-3 space-y-3">{!formData.isInternal && (
                     <FullWidthField label={t('projects.billingType')}>
                       <div className="flex bg-slate-100 p-1 rounded-xl">
                         <button type="button" onClick={() => setFormData({ ...formData, financialAgreement: 'hourly' })} className={`flex-1 px-4 py-1.5 text-[10px] font-black rounded-lg transition-all ${formData.financialAgreement === 'hourly' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-400'}`}>{t('projects.billingHourly')}</button>
@@ -262,8 +267,11 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
                         <Tooltip text={t('projects.tooltipSellingPrice')} />
                       </div>
                     </FullWidthField>
-                  )}
-                  <div className="grid grid-cols-2 gap-4">
+                  )}</div>
+                  </details>
+                  <details className="md:col-span-2 rounded-xl border border-slate-200 bg-white p-3" onInvalidCapture={event => { event.currentTarget.open = true; }}>
+                    <summary className="cursor-pointer text-sm font-bold text-slate-700">{t('projects.contactsAndNotes')}</summary>
+                    <div className="mt-3 space-y-3"><div className="grid grid-cols-2 gap-4">
                     <FullWidthField label={t('projects.contactPerson')}>
                       <input type="text" value={formData.siteContactName} onChange={e => setFormData({ ...formData, siteContactName: e.target.value })} className={inputClasses} />
                     </FullWidthField>
@@ -292,8 +300,12 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
                     <FullWidthField label={t('projects.internalNotes')}>
                       <textarea rows={2} value={formData.notes} onChange={e => setFormData({ ...formData, notes: e.target.value })} className={inputClasses} />
                     </FullWidthField>
-                  </div>
-                  <div className="md:col-span-2 space-y-2">
+                  </div></div>
+                  </details>
+                  <p className="md:col-span-2 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900">{formData.assignedWorkerIds.length === 0 ? t('projects.accessEveryoneNotice') : t('projects.accessSelectedNotice').replace('{count}', String(formData.assignedWorkerIds.length))}</p>
+                  <details className="md:col-span-2 rounded-xl border border-slate-200 bg-white p-3" >
+                    <summary className="cursor-pointer text-sm font-bold text-slate-700">{t('projects.personnelAndAccess')} ({formData.assignedWorkerIds.length})</summary>
+                    <div className="mt-3 space-y-3"><div className="md:col-span-2 space-y-2">
                     <label className="text-[10px] font-extrabold text-slate-400 uppercase ml-1 tracking-tight">{t('projects.assignedPersonnel')}:</label>
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {personnel.map(u => (
@@ -320,10 +332,14 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </div></div>
+                  </details>
                 </div>
 
-                {(user.role === 'admin' || user.role === 'superadmin') && <div className="space-y-4 border-t pt-4">
+                {(user.role === 'admin' || user.role === 'superadmin') && (
+                  <details className="md:col-span-2 rounded-xl border border-slate-200 bg-white p-3" onInvalidCapture={event => { event.currentTarget.open = true; }}>
+                    <summary className="cursor-pointer text-sm font-bold text-slate-700">{t('reports.workerCompensation')}</summary>
+                    <div className="mt-3 space-y-3">{(user.role === 'admin' || user.role === 'superadmin') && <div className="space-y-4 border-t pt-4">
                   <h3 className="font-bold">{t('reports.workerCompensation')}</h3>
                   <p className="text-sm text-slate-500">{t('reports.fixedCompensationHelp')}</p>
                   {personnel.filter(w => formData.assignedWorkerIds.length === 0 || formData.assignedWorkerIds.includes(w.id)).map(w => (
@@ -331,7 +347,9 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
                       <WorkerCompensationFields value={formData.workerCompensations[w.id] || { method: 'HOURLY' }} onChange={terms => setFormData(f => ({ ...f, workerCompensations: { ...f.workerCompensations, [w.id]: terms } }))} />
                     </div>
                   ))}
-                </div>}
+                </div>}</div>
+                  </details>
+                )}
                 <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-6 border-t mt-4">
                   <div className="flex items-center gap-3">
                     <label className="text-[10px] font-extrabold text-slate-400 uppercase tracking-tight">{t('projects.status')}:</label>

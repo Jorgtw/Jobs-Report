@@ -1,4 +1,8 @@
 export const projects = {
+  contactsAndNotes: "İletişim bilgileri ve notlar",
+  personnelAndAccess: "Personel ve erişim",
+  accessEveryoneNotice: "Personel seçmezseniz tüm çalışanlar bu proje için rapor doldurabilir.",
+  accessSelectedNotice: "Seçilen personel: {count}.",
   additionalContacts: 'Ek kişiler',
   contactName: 'Ad',
   contactEmail: 'E-posta',
