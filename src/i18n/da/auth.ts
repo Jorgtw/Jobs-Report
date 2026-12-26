@@ -137,6 +137,10 @@ export const auth = {
   systemLabel: "System",
   immutableLabel: "Uforanderlig",
   country: "Land",
-  companyStatusLabel: "Virksomhedsstatus",
+  companyStatusLabel: "Virksomhedens status",
+  companyStatusActive: "Aktiv",
+  companyStatusInactive: "Inaktiv",
+  companyStatusPending: "Opsætning i gang",
+  companyStatusUnavailable: "Ikke tilgængelig",
   companyIdLabel: "Virksomheds-ID (Tenant UUID)"
 } as const;

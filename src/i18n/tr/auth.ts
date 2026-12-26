@@ -137,6 +137,10 @@ export const auth = {
   systemLabel: "Sistem",
   immutableLabel: "Değiştirilemez",
   country: "Ülke",
-  companyStatusLabel: "Firma Durumu",
+  companyStatusLabel: "Şirket durumu",
+  companyStatusActive: "Aktif",
+  companyStatusInactive: "Pasif",
+  companyStatusPending: "Kurulum devam ediyor",
+  companyStatusUnavailable: "Kullanılamıyor",
   companyIdLabel: "Firma ID (Kiracı UUID)"
 } as const;

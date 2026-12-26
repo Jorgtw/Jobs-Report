@@ -905,7 +905,8 @@ class DBService {
        operationalJustification: opState?.justification || ''
     };
 
-    return comp;
+    // Preserve the actual stored status for the company profile, including null.
+    return { ...comp, rawStatus: data.status };
   }
 
   async getCompanyAdminEmails(companyId: string): Promise<string[]> {

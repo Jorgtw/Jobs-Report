@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { User as UserIcon, Lock, CheckCircle2, Building2, ShieldAlert } from 'lucide-react';
+import { User as UserIcon, Lock, CheckCircle2, Building2 } from 'lucide-react';
 import { User } from '../types';
 import { db } from '../services/dbService';
 import { reportExtraHours } from '../services/extraWork';
@@ -49,7 +49,6 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onUpdate, t }) => {
     city: '',
     country: '',
     vatNumber: '',
-    id: '',
     status: ''
   });
   const [companyLoading, setCompanyLoading] = useState(false);
@@ -84,6 +83,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onUpdate, t }) => {
   useEffect(() => {
     if (isAdmin && user.companyId) {
       setCompanyLoading(true);
+      setCompanyForm(previous => ({ ...previous, status: '' }));
       db.getCompanyDetails(user.companyId)
         .then(comp => {
           if (comp) {
@@ -98,8 +98,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onUpdate, t }) => {
               city: comp.city || '',
               country: comp.country || '',
               vatNumber: comp.vatNumber || comp.vat_number || '',
-              id: comp.id || '',
-              status: comp.status || 'active'
+              status: comp.rawStatus ?? ''
             });
           }
         })
@@ -523,52 +522,21 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onUpdate, t }) => {
               </div>
             </div>
 
-            {/* Read-Only Fiscal & System Fields */}
-            <div className="pt-6 border-t border-slate-100">
-              <div className="flex items-center gap-2 mb-4">
-                <ShieldAlert size={16} className="text-amber-500" />
-                <h2 className="text-xs font-black text-slate-400 uppercase tracking-widest">
-                  {t('auth.readOnlyFieldsSection') || 'Dati Fiscali e Identificativi (Non Modificabili)'}
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="block text-xs font-bold text-slate-500">
-                      {t('auth.companyStatusLabel') || 'Stato Azienda'}
-                    </label>
-                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
-                      <Lock size={10} /> {t('auth.systemLabel') || 'Sistema'}
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    readOnly
-                    disabled
-                    className="w-full px-4 py-3 rounded-xl bg-slate-100 border-none text-slate-500 font-bold uppercase text-xs tracking-wider cursor-not-allowed"
-                    value={companyForm.status || 'ATTIVO'}
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="block text-xs font-bold text-slate-500">
-                      {t('auth.companyIdLabel') || 'ID Azienda (Tenant UUID)'}
-                    </label>
-                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
-                      <Lock size={10} /> {t('auth.immutableLabel') || 'Immutabile'}
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    readOnly
-                    disabled
-                    className="w-full px-4 py-3 rounded-xl bg-slate-100 border-none text-slate-400 font-mono text-xs cursor-not-allowed select-all"
-                    value={companyForm.id || user.companyId || ''}
-                  />
-                </div>
-              </div>
+            {/* Company status is informational, not an editable or fiscal field. */}
+            <div className="flex items-center justify-between flex-wrap gap-3 pt-6 border-t border-slate-100">
+              <span className="text-sm font-bold text-slate-700">
+                {t('auth.companyStatusLabel')}
+              </span>
+              <span className={`text-sm font-semibold px-3 py-1.5 rounded-lg ${
+                companyForm.status === 'active' ? 'bg-emerald-100 text-emerald-800' :
+                companyForm.status === 'pending' ? 'bg-amber-100 text-amber-800' :
+                'bg-slate-100 text-slate-700'
+              }`}>
+                {t(companyForm.status === 'active' ? 'auth.companyStatusActive' :
+                  companyForm.status === 'inactive' ? 'auth.companyStatusInactive' :
+                  companyForm.status === 'pending' ? 'auth.companyStatusPending' :
+                  'auth.companyStatusUnavailable')}
+              </span>
             </div>
 
             {companyMessage.text && (

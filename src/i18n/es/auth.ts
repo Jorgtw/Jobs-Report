@@ -137,6 +137,10 @@ export const auth = {
   systemLabel: "Sistema",
   immutableLabel: "Inmutable",
   country: "País",
-  companyStatusLabel: "Estado de la Empresa",
+  companyStatusLabel: "Estado de la empresa",
+  companyStatusActive: "Activa",
+  companyStatusInactive: "Inactiva",
+  companyStatusPending: "Configuración en curso",
+  companyStatusUnavailable: "No disponible",
   companyIdLabel: "ID de la Empresa (UUID)"
 } as const;
