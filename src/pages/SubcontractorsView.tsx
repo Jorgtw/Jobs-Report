@@ -1,3 +1,4 @@
+import { AmountInput } from '../components/AmountInput';
 import React, { useState, useEffect } from 'react';
 import { Plus, Building2, Pencil, Trash2, X } from 'lucide-react';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -146,7 +147,7 @@ const SubcontractorsView: React.FC = () => {
                 </FullWidthField>
                 <FullWidthField label={t('projects.subcontractorAmount')}>
                   <div className="relative flex items-center">
-                    <input type="number" step="0.01" value={formData.amount} onChange={e => setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })} className={inputClasses} />
+                    <AmountInput step="0.01" value={formData.amount} onValueChange={v => setFormData(prev => ({ ...prev, amount: v ?? 0 }))} className={inputClasses} />
                   </div>
                 </FullWidthField>
                 <div className="md:col-span-2">

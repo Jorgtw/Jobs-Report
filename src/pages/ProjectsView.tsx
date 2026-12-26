@@ -1,3 +1,4 @@
+import { AmountInput } from '../components/AmountInput';
 import { WorkerCompensationFields } from '../components/WorkerCompensationFields';
 import type { WorkerCompensation } from '../types';
 import React, { useState, useEffect } from 'react';
@@ -263,7 +264,7 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
                   {!formData.isInternal && (
                     <FullWidthField label={t('projects.budgetAmount')}>
                       <div className="flex items-center gap-2">
-                        <input type="number" step="0.01" value={formData.sellingPrice} onChange={e => setFormData({ ...formData, sellingPrice: parseFloat(e.target.value) || 0 })} className={inputClasses} />
+                        <AmountInput step="0.01" value={formData.sellingPrice} onValueChange={v => setFormData(prev => ({ ...prev, sellingPrice: v ?? 0 }))} className={inputClasses} />
                         <Tooltip text={t('projects.tooltipSellingPrice')} />
                       </div>
                     </FullWidthField>

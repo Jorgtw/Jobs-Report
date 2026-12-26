@@ -1,3 +1,4 @@
+import { AmountInput } from '../components/AmountInput';
 import React, { useState, useEffect } from 'react';
 import { Plus, Mail, Pencil, Trash2, X, User as UserIcon, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -348,13 +349,13 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
                 </FullWidthField>
                 <FullWidthField label={t('projects.personRate')}>
                   <div className="flex items-center gap-2">
-                    <input type="number" step="0.01" value={formData.hourlyRate} onChange={e => setFormData({ ...formData, hourlyRate: parseFloat(e.target.value) || 0 })} className={inputClasses} />
+                    <AmountInput step="0.01" value={formData.hourlyRate} onValueChange={v => setFormData(prev => ({ ...prev, hourlyRate: v ?? 0 }))} className={inputClasses} />
                     <Tooltip text={t('projects.tooltip_hourlyRate')} />
                   </div>
                 </FullWidthField>
                 <FullWidthField label={t('projects.personOvertimeRate')}>
                   <div className="flex items-center gap-2">
-                    <input type="number" step="0.01" value={formData.overtimeHourlyRate} onChange={e => setFormData({ ...formData, overtimeHourlyRate: parseFloat(e.target.value) || 0 })} className={inputClasses} />
+                    <AmountInput step="0.01" value={formData.overtimeHourlyRate} onValueChange={v => setFormData(prev => ({ ...prev, overtimeHourlyRate: v ?? 0 }))} className={inputClasses} />
                     <Tooltip text={t('projects.tooltip_overtimeHourlyRate')} />
                   </div>
                 </FullWidthField>

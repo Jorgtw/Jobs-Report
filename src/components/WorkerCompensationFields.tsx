@@ -1,14 +1,9 @@
-import { useEffect, useState } from 'react';
+import { AmountInput } from './AmountInput';
 import type { WorkerCompensation } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 
 export function WorkerCompensationFields({ value, onChange, defaultHourlyRate }: { value: WorkerCompensation; onChange: (value: WorkerCompensation) => void; defaultHourlyRate?: number }) {
   const { t, lang } = useTranslation();
-  const [editingRate, setEditingRate] = useState(false);
-  const [rateDraft, setRateDraft] = useState('');
-  useEffect(() => {
-    if (!editingRate) setRateDraft(String(value.hourlyRate ?? defaultHourlyRate ?? ''));
-  }, [value.hourlyRate, defaultHourlyRate, editingRate]);
   const rateHints: Record<string, { inherited: string; custom: string }> = {
     it: { inherited: 'Tariffa della scheda personale. Modificala per questo progetto.', custom: 'Tariffa specifica del progetto. Svuota il campo per usare quella della scheda personale.' },
     en: { inherited: 'Rate from the personnel record. Change it for this project.', custom: 'Project-specific rate. Clear the field to use the personnel record rate.' },
@@ -31,11 +26,11 @@ export function WorkerCompensationFields({ value, onChange, defaultHourlyRate }:
     <label>{t('reports.compensationMethod')}<select className={cls} value={value.method} onChange={e => onChange({ ...value, method: e.target.value as WorkerCompensation['method'] })}>
       <option value="HOURLY">{t('reports.compensationHourly')}</option><option value="PER_UNIT">{t('reports.compensationPerUnit')}</option><option value="PER_VISIT">{visit.method}</option><option value="FIXED_PROJECT">{t('reports.compensationFixed')}</option>
     </select></label>
-    {value.method === 'HOURLY' && <label>{t('reports.projectHourlyRate')}<input className={cls} type="number" min="0" max="1000000000000" step="0.01" placeholder={t('reports.projectHourlyRateDefault')} value={rateDraft} onFocus={() => setEditingRate(true)} onBlur={() => setEditingRate(false)} onChange={e => { setRateDraft(e.target.value); onChange({ ...value, hourlyRate: e.target.value === '' ? undefined : Number(e.target.value) }); }} /><span className="block mt-1 text-xs text-slate-500">{value.hourlyRate == null ? (rateHints[lang] || rateHints.en).inherited : (rateHints[lang] || rateHints.en).custom}</span></label>}
-    {value.method === 'PER_UNIT' && <><label>{t('reports.unitRate')}<input className={cls} required type="number" min="0" step="0.01" value={value.unitRate ?? ''} onChange={e => onChange({ ...value, unitRate: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
+    {value.method === 'HOURLY' && <label>{t('reports.projectHourlyRate')}<AmountInput className={cls} min="0" max="1000000000000" step="0.01" placeholder={t('reports.projectHourlyRateDefault')} value={value.hourlyRate ?? defaultHourlyRate} onValueChange={v => onChange({ ...value, hourlyRate: v })} /><span className="block mt-1 text-xs text-slate-500">{value.hourlyRate == null ? (rateHints[lang] || rateHints.en).inherited : (rateHints[lang] || rateHints.en).custom}</span></label>}
+    {value.method === 'PER_UNIT' && <><label>{t('reports.unitRate')}<AmountInput className={cls} required min="0" step="0.01" value={value.unitRate} onValueChange={v => onChange({ ...value, unitRate: v })} /></label>
       <label>{t('reports.unitName')}<input className={cls} maxLength={80} value={value.unitName || ''} onChange={e => onChange({ ...value, unitName: e.target.value })} /></label></>}
-    {value.method === 'FIXED_PROJECT' && <label>{t('reports.fixedAmount')}<input className={cls} required type="number" min="0" step="0.01" value={value.fixedAmount ?? ''} onChange={e => onChange({ ...value, fixedAmount: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>}
-    {value.method === 'PER_VISIT' && <label>{visit.amount}<input className={cls} required type="number" min="0" max="1000000000000" step="0.01" value={value.fixedAmount ?? ''} onChange={e => onChange({ ...value, fixedAmount: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>}
+    {value.method === 'FIXED_PROJECT' && <label>{t('reports.fixedAmount')}<AmountInput className={cls} required min="0" step="0.01" value={value.fixedAmount} onValueChange={v => onChange({ ...value, fixedAmount: v })} /></label>}
+    {value.method === 'PER_VISIT' && <label>{visit.amount}<AmountInput className={cls} required min="0" max="1000000000000" step="0.01" value={value.fixedAmount} onValueChange={v => onChange({ ...value, fixedAmount: v })} /></label>}
   </div>;
 }
 
