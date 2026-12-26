@@ -23,6 +23,8 @@ export const reports = {
   endTime: "Slut",
   breakHours: "Pause",
   manualHours: "Samlede timer (Manuel)",
+  resetManualTotal: "Gendan det automatisk beregnede timetal",
+  resetManualTotalShort: "Manuel → Auto",
   extraExpenses: "Ekstra udgifter",
   description: "Beskrivelse",
   summaryHoursWorked: "ARBEJDEDE TIMER",

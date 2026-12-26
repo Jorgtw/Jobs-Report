@@ -1,4 +1,5 @@
 import { AmountInput } from '../components/AmountInput';
+import { TotalHoursInput } from '../components/TotalHoursInput';
 import { getWorkerCompensation } from '../services/workerCompensation';
 import { reportWorkText, toggleReportActivity, type ReportActivity } from '../utils/reportActivities';
 import { CompletedQuantityField } from '../components/CompletedQuantityField';
@@ -295,27 +296,27 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
   };
 
   const updateWorker = (index: number, updates: Partial<AdditionalWorker>) => {
-    const newWorkers = [...formData.additionalWorkers];
-    const currentWorker = newWorkers[index];
-    const worker = personnel.find(u => u.id === (updates.userId || currentWorker.userId));
-    const isManualOverride = updates.manualTotalHours !== undefined
-      ? true
-      : (currentWorker.isManualOverride || false);
-
-    const updatedWorker: AdditionalWorker = {
-      ...currentWorker,
-      ...updates,
-      hourlyRate: worker?.hourlyRate || 0,
-      totalCost: currentWorker.totalHours * (worker?.hourlyRate || 0),
-      personName: worker?.name || '',
-      personRole: worker?.role || '',
-      membershipType: worker?.subcontractorId ? 'Subappalto' : 'Interno',
-      subcontractorId: worker?.subcontractorId,
-      isManualOverride
-    };
-
-    newWorkers[index] = updatedWorker;
-    setFormData({ ...formData, additionalWorkers: newWorkers });
+    setFormData(prev => {
+      const currentWorker = prev.additionalWorkers[index];
+      if (!currentWorker) return prev;
+      const next = { ...currentWorker, ...updates };
+      const worker = personnel.find(u => u.id === next.userId);
+      const totalHours = db.calculateTotalHours(next.startTime, next.endTime, next.breakHours, next.manualTotalHours);
+      const ordinaryHours = Math.max(0, totalHours - (next.overtimeHours || 0) - (next.festiveHours || 0) - (next.nightHours || 0));
+      const updatedWorker: AdditionalWorker = {
+        ...next,
+        totalHours,
+        ordinaryHours,
+        hourlyRate: worker?.hourlyRate || 0,
+        totalCost: totalHours * (worker?.hourlyRate || 0),
+        personName: worker?.name || '',
+        personRole: worker?.role || '',
+        membershipType: worker?.subcontractorId ? 'Subappalto' : 'Interno',
+        subcontractorId: worker?.subcontractorId,
+        isManualOverride: next.manualTotalHours !== undefined && next.manualTotalHours !== null
+      };
+      return { ...prev, additionalWorkers: prev.additionalWorkers.map((w, i) => i === index ? updatedWorker : w) };
+    });
   };
   const currentMainWorkerHours = db.calculateTotalHours(formData.startTime, formData.endTime, formData.breakHours, formData.manualTotalHours);
 
@@ -327,7 +328,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
     return personnel.filter(u => selectedProject.assignedWorkerIds?.includes(u.id));
   }, [selectedProject, personnel]);
 
-  const currentHelpersTotalHours = formData.additionalWorkers.reduce((sum, aw) => sum + (aw.manualTotalHours !== undefined ? aw.manualTotalHours : db.calculateTotalHours(aw.startTime, aw.endTime, aw.breakHours)), 0);
+  const currentHelpersTotalHours = formData.additionalWorkers.reduce((sum, aw) => sum + db.calculateTotalHours(aw.startTime, aw.endTime, aw.breakHours, aw.manualTotalHours), 0);
   const globalTotalHours = currentMainWorkerHours + currentHelpersTotalHours + formData.extraWork.reduce((sum, extra) => sum + extra.workers.reduce((workerSum, worker) => workerSum + (Number(worker.hours) || 0), 0), 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -950,11 +951,11 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                       <div className="col-span-12 sm:col-span-2"><select required value={aw.userId} onChange={e => updateWorker(idx, { userId: e.target.value, completedQuantity: undefined })} className={inputClasses + " w-full"}><option value="">{t('reports.worker')}...</option>{availablePersonnel.filter(u => u.id !== formData.userId).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></div>
                       <div className="col-span-6 sm:col-span-2 flex flex-col gap-0.5"><label className="text-[9px] font-extrabold text-slate-400 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerStart')}</label><input type="time" value={aw.startTime} onChange={e => updateWorker(idx, { startTime: e.target.value })} className={`${inputClasses} w-full text-center px-1 text-[11px] sm:text-sm`} /></div>
                       <div className="col-span-6 sm:col-span-2 flex flex-col gap-0.5"><label className="text-[9px] font-extrabold text-slate-400 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerEnd')}</label><input type="time" value={aw.endTime} onChange={e => updateWorker(idx, { endTime: e.target.value })} className={`${inputClasses} w-full text-center px-1 text-[11px] sm:text-sm`} /></div>
-                      <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5"><label className="text-[9px] font-extrabold text-slate-400 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerBreak')}</label><input type="number" step="0.25" value={aw.breakHours === 0 ? 0 : aw.breakHours || ''} onChange={e => updateWorker(idx, { breakHours: parseFloat(e.target.value) || 0 })} className={`${inputClasses} w-full text-center px-0.5 text-[11px] sm:text-sm`} /></div>
-                      <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-amber-500 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerExtra')}</label><input type="number" step="0.25" value={aw.overtimeHours === 0 ? 0 : aw.overtimeHours || ''} onChange={e => updateWorker(idx, { overtimeHours: parseFloat(e.target.value) || 0 })} placeholder="0" className={`${inputClasses} w-full text-center text-amber-600 font-bold bg-amber-50 border-amber-200 px-0 text-[11px] sm:text-sm`} /></div>
-                      <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-red-500 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerFestive')}</label><input type="number" step="0.25" value={aw.festiveHours === 0 ? 0 : aw.festiveHours || ''} onChange={e => updateWorker(idx, { festiveHours: parseFloat(e.target.value) || 0 })} placeholder="0" className={`${inputClasses} w-full text-center text-red-600 font-bold bg-red-50 border-red-200 px-0 text-[11px] sm:text-sm`} /></div>
-                      <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-indigo-500 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerNight')}</label><input type="number" step="0.25" value={aw.nightHours === 0 ? 0 : aw.nightHours || ''} onChange={e => updateWorker(idx, { nightHours: parseFloat(e.target.value) || 0 })} placeholder="0" className={`${inputClasses} w-full text-center text-indigo-600 font-bold bg-indigo-50 border-indigo-200 px-0 text-[11px] sm:text-sm`} /></div>
-                      <div className="col-span-12 sm:col-span-2 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-slate-400 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerTotal')}</label><input type="number" step="0.01" value={aw.manualTotalHours !== undefined ? aw.manualTotalHours : ''} onChange={e => updateWorker(idx, { manualTotalHours: e.target.value === "" ? undefined : parseFloat(e.target.value) })} placeholder={db.calculateTotalHours(aw.startTime, aw.endTime, aw.breakHours).toFixed(2)} className="w-full px-1 py-1 bg-white border border-slate-200 rounded-lg text-center font-black text-blue-600 outline-none h-[30px] text-[11px] sm:text-sm" /></div>
+                      <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5"><label className="text-[9px] font-extrabold text-slate-400 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerBreak')}</label><AmountInput min="0" step="0.25" value={aw.breakHours ?? 0} onValueChange={v => updateWorker(idx, { breakHours: v ?? 0 })} className={`${inputClasses} w-full text-center px-0.5 text-[11px] sm:text-sm`} /></div>
+                      <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-amber-500 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerExtra')}</label><AmountInput min="0" step="0.25" value={aw.overtimeHours ?? 0} onValueChange={v => updateWorker(idx, { overtimeHours: v ?? 0 })} placeholder="0" className={`${inputClasses} w-full text-center text-amber-600 font-bold bg-amber-50 border-amber-200 px-0 text-[11px] sm:text-sm`} /></div>
+                      <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-red-500 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerFestive')}</label><AmountInput min="0" step="0.25" value={aw.festiveHours ?? 0} onValueChange={v => updateWorker(idx, { festiveHours: v ?? 0 })} placeholder="0" className={`${inputClasses} w-full text-center text-red-600 font-bold bg-red-50 border-red-200 px-0 text-[11px] sm:text-sm`} /></div>
+                      <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-indigo-500 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerNight')}</label><AmountInput min="0" step="0.25" value={aw.nightHours ?? 0} onValueChange={v => updateWorker(idx, { nightHours: v ?? 0 })} placeholder="0" className={`${inputClasses} w-full text-center text-indigo-600 font-bold bg-indigo-50 border-indigo-200 px-0 text-[11px] sm:text-sm`} /></div>
+                      <div className="col-span-12 sm:col-span-2 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-slate-400 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerTotal')}</label><TotalHoursInput calculatedHours={db.calculateTotalHours(aw.startTime, aw.endTime, aw.breakHours)} manualHours={aw.manualTotalHours} onManualChange={v => updateWorker(idx, { manualTotalHours: v })} label={t('reports.totalHoursLabel')} manualLabel={t('reports.manualHours')} resetLabel={t('reports.resetManualTotal')} resetText={t('reports.resetManualTotalShort')} /></div>
                       <button type="button" onClick={() => removeWorker(idx)} className="absolute right-2 top-2 sm:top-1/2 sm:-translate-y-1/2 p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={16} /></button>
                     </div>
                   ))}
@@ -962,11 +963,11 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                     <div className="col-span-12 sm:col-span-2"><div className="px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 truncate">{personnel.find(u => u.id === formData.userId)?.name || t('reports.mainWorker')}</div></div>
                     <div className="col-span-6 sm:col-span-2 flex flex-col gap-0.5"><label className="text-[9px] font-extrabold text-slate-400 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerStart')}</label><input type="time" value={formData.startTime} onChange={e => setFormData({ ...formData, startTime: e.target.value })} className={`${inputClasses} w-full text-center px-1 text-[11px] sm:text-sm`} /></div>
                     <div className="col-span-6 sm:col-span-2 flex flex-col gap-0.5"><label className="text-[9px] font-extrabold text-slate-400 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerEnd')}</label><input type="time" value={formData.endTime} onChange={e => setFormData({ ...formData, endTime: e.target.value })} className={`${inputClasses} w-full text-center px-1 text-[11px] sm:text-sm`} /></div>
-                    <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5"><label className="text-[9px] font-extrabold text-slate-400 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerBreak')}</label><input type="number" step="0.25" value={formData.breakHours === 0 ? 0 : formData.breakHours || ''} onChange={e => setFormData({ ...formData, breakHours: parseFloat(e.target.value) || 0 })} className={`${inputClasses} w-full text-center px-0.5 text-[11px] sm:text-sm`} /></div>
-                    <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-amber-500 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerExtra')}</label><input type="number" step="0.25" value={formData.overtimeHours === 0 ? 0 : formData.overtimeHours || ''} onChange={e => setFormData({ ...formData, overtimeHours: parseFloat(e.target.value) || 0 })} placeholder="0" className={`${inputClasses} w-full text-center text-amber-600 font-bold bg-amber-50 border-amber-200 px-0 text-[11px] sm:text-sm`} /></div>
-                    <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-red-500 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerFestive')}</label><input type="number" step="0.25" value={formData.festiveHours === 0 ? 0 : formData.festiveHours || ''} onChange={e => setFormData({ ...formData, festiveHours: parseFloat(e.target.value) || 0 })} placeholder="0" className={`${inputClasses} w-full text-center text-red-600 font-bold bg-red-50 border-red-200 px-0 text-[11px] sm:text-sm`} /></div>
-                    <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-indigo-500 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerNight')}</label><input type="number" step="0.25" value={formData.nightHours === 0 ? 0 : formData.nightHours || ''} onChange={e => setFormData({ ...formData, nightHours: parseFloat(e.target.value) || 0 })} placeholder="0" className={`${inputClasses} w-full text-center text-indigo-600 font-bold bg-indigo-50 border-indigo-200 px-0 text-[11px] sm:text-sm`} /></div>
-                    <div className="col-span-12 sm:col-span-2 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-slate-400 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerTotal')}</label><input type="number" step="0.01" value={formData.manualTotalHours !== undefined ? formData.manualTotalHours : ''} onChange={e => setFormData({ ...formData, manualTotalHours: e.target.value === "" ? undefined : parseFloat(e.target.value) })} placeholder={db.calculateTotalHours(formData.startTime, formData.endTime, formData.breakHours).toFixed(2)} className="w-full px-1 py-1 bg-white border border-slate-200 rounded-lg text-center font-black text-blue-600 outline-none h-[30px] text-[11px] sm:text-sm" /></div>
+                    <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5"><label className="text-[9px] font-extrabold text-slate-400 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerBreak')}</label><AmountInput min="0" step="0.25" value={formData.breakHours ?? 0} onValueChange={v => setFormData(prev => ({ ...prev, breakHours: v ?? 0 }))} className={`${inputClasses} w-full text-center px-0.5 text-[11px] sm:text-sm`} /></div>
+                    <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-amber-500 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerExtra')}</label><AmountInput min="0" step="0.25" value={formData.overtimeHours ?? 0} onValueChange={v => setFormData(prev => ({ ...prev, overtimeHours: v ?? 0 }))} placeholder="0" className={`${inputClasses} w-full text-center text-amber-600 font-bold bg-amber-50 border-amber-200 px-0 text-[11px] sm:text-sm`} /></div>
+                    <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-red-500 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerFestive')}</label><AmountInput min="0" step="0.25" value={formData.festiveHours ?? 0} onValueChange={v => setFormData(prev => ({ ...prev, festiveHours: v ?? 0 }))} placeholder="0" className={`${inputClasses} w-full text-center text-red-600 font-bold bg-red-50 border-red-200 px-0 text-[11px] sm:text-sm`} /></div>
+                    <div className="col-span-3 sm:col-span-1 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-indigo-500 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerNight')}</label><AmountInput min="0" step="0.25" value={formData.nightHours ?? 0} onValueChange={v => setFormData(prev => ({ ...prev, nightHours: v ?? 0 }))} placeholder="0" className={`${inputClasses} w-full text-center text-indigo-600 font-bold bg-indigo-50 border-indigo-200 px-0 text-[11px] sm:text-sm`} /></div>
+                    <div className="col-span-12 sm:col-span-2 flex flex-col gap-0.5 sm:border-l sm:border-slate-200 sm:pl-1"><label className="text-[9px] font-extrabold text-slate-400 uppercase ml-1 tracking-tight sm:hidden">{t('reports.headerTotal')}</label><TotalHoursInput calculatedHours={db.calculateTotalHours(formData.startTime, formData.endTime, formData.breakHours)} manualHours={formData.manualTotalHours} onManualChange={v => setFormData(prev => ({ ...prev, manualTotalHours: v }))} label={t('reports.totalHoursLabel')} manualLabel={t('reports.manualHours')} resetLabel={t('reports.resetManualTotal')} resetText={t('reports.resetManualTotalShort')} /></div>
                   </div>
                 </div>
                 <div className="md:col-span-2 bg-slate-100 border border-slate-200 text-slate-700 p-4 rounded-2xl flex justify-between items-center shadow-sm">

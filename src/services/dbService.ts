@@ -1,3 +1,4 @@
+import { calculateReportHours } from '../utils/reportHours';
 import { getWorkerCompensation, fixedCostEntries, visitCostEntries, compensationSummary } from './workerCompensation';
 import { allocateExtraWork, type ExtraWork } from './extraWork';
 import { ReportSummary, WorkReport, User, Client, InternalCommunication, CommTargetType, CommType, CommStatus } from '../types';
@@ -132,15 +133,7 @@ class DBService {
 
 
   public calculateTotalHours(startTime: string, endTime: string, breakHours: number, manualTotal?: number): number {
-    if (manualTotal !== undefined && manualTotal !== null) {
-      return Number(manualTotal);
-    }
-    if (!startTime || !endTime) return 0;
-    const start = new Date(`1970-01-01T${startTime}`);
-    const end = new Date(`1970-01-01T${endTime}`);
-    let diff = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-    diff -= (breakHours || 0);
-    return Number(Math.max(0, diff).toFixed(2));
+    return calculateReportHours(startTime, endTime, breakHours, manualTotal);
   }
 
   private mapSupabaseSubcontractor(s: any): any {
@@ -2303,7 +2296,7 @@ class DBService {
           person_role: aw.personRole || '',
           membership_type: aw.membershipType || 'Interno',
           subcontractor_id: aw.subcontractorId || null,
-          is_manual_override: aw.isManualOverride || false
+          is_manual_override: aw.manualTotalHours !== undefined && aw.manualTotalHours !== null
         };
       });
       workersToSave = workersToAdd;

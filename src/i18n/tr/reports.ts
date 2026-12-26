@@ -23,6 +23,8 @@ export const reports = {
   endTime: "Bitiş",
   breakHours: "Mola",
   manualHours: "Toplam Saat (Manuel)",
+  resetManualTotal: "Otomatik hesaplanan toplamı geri yükle",
+  resetManualTotalShort: "Manuel → Oto",
   extraExpenses: "Ekstra Giderler",
   description: "Açıklama",
   summaryHoursWorked: "ÇALIŞILAN SAATLER",

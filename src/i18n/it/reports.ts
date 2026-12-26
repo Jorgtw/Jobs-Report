@@ -23,6 +23,8 @@ export const reports = {
   endTime: "Fine",
   breakHours: "Pausa",
   manualHours: "Totale Ore (Manuale)",
+  resetManualTotal: "Ripristina il totale calcolato automaticamente",
+  resetManualTotalShort: "Manuale → Auto",
   extraExpenses: "Spese Extra",
   description: "Descrizione",
   summaryHoursWorked: "ORE LAVORATE",
