@@ -218,7 +218,7 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
         companyDetails: companyDetails || undefined,
         generatedBy: user.name || 'Operatore',
         filtersApplied: activeFilters,
-        includeEconomicData: ['superadmin', 'admin', 'supervisor'].includes(user.role?.toLowerCase() || ''),
+        includeEconomicData: ['superadmin', 'admin'].includes(user.role?.toLowerCase() || ''),
         projectsPricing,
         lang: lang as any
       };
