@@ -1,6 +1,6 @@
 const role=new URLSearchParams(location.search).get('role')||'supervisor';
 const admin=role==='admin', id='fixture-'+role, company='fixture-company';
-const project={id:'p1',name:'TEST project',clientId:'c1',companyId:company,description:'Clean room',checklist:[{id:'one',text:'Clean windows',done:false}],additionalContacts:[],address:'TEST street',siteContactName:'TEST contact',siteContactPhone:'1234',assignedWorkerIds:[],status:'active',workerCompensations:{},...admin?{sellingPrice:600,financialAgreement:'hourly'}:{}};
+const project={id:'p1',name:'TEST project',clientId:'c1',companyId:company,description:'Clean room',checklist:[{id:'one',text:'Clean windows',done:false}],additionalContacts:[],address:'TEST street',siteContactName:'TEST contact',siteContactPhone:'1234',assignedWorkerIds:[],status:'active',workerCompensations:{},...admin?{sellingPrice:600,financialAgreement:'hourly',internal_note:'PRIVATE_TEST_NOTE',notes:'PRIVATE_TEST_NOTE'}:{}};
 const client={id:'c1',name:'TEST client',mainContactName:'TEST contact',mainContactPhone:'1234',email:'test@example.invalid',status:'active'};
 const worker={id,name:'TEST '+role,companyId:company,role,status:'active',...admin?{hourlyRate:4444}:{}};
 const report={id:'r1',projectId:'p1',userId:id,date:new Date().toISOString().slice(0,10),startTime:'08:00',endTime:'12:00',breakHours:0,totalHours:4,ordinaryHours:4,description:'TEST work report',additionalWorkers:[],expenses:[],completedActivities:[],extraWork:[],operationalCanEdit:role==='supervisor'};

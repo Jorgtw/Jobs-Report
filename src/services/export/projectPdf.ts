@@ -8,7 +8,7 @@ const roles = { supervisor:'projects.roleSupervisor', operator:'projects.roleOpe
 const order = { supervisor:0, operator:1, admin:2, superadmin:3 } as const;
 
 /** Operational sheet: deliberately allowlist fields; no financials, credentials or private notes. */
-export function buildProjectPdf(project: Project, client: Client | undefined, personnel: User[], companyName: string | undefined, lang: Language, now = new Date()) {
+export function buildProjectPdf(project: Project, client: Client | undefined, personnel: User[], companyName: string | undefined, lang: Language, now = new Date(), includeInternalNotes = false) {
   const t = (key: string) => resolveKey(lang, key);
   const doc = new jsPDF({orientation:'p', unit:'mm', format:'a4', putOnlyUsedFonts:true});
   doc.addFileToVFS('NotoSans-Regular.ttf', notoSansRegular);
@@ -47,6 +47,10 @@ export function buildProjectPdf(project: Project, client: Client | undefined, pe
   y=Math.max(y,hy)+3;line(y);y+=6;
   pair({label:t('projects.client'),value:project.isInternal?t('projects.activityInternal'):client?.name||'-'},{label:t('projects.address'),value:project.address||'-'});
   section(t('projects.descriptionLabel'));para(project.description||t('common.noData'));
+  // Private note content is opt-in and passed only by the admin UI.
+  if(includeInternalNotes && project.notes?.trim()){
+    section(t('projects.internalNotes'));para(project.notes,9.5);
+  }
   const tasks=project.checklist||[];
   if(tasks.length){
     section(t('projects.checklistTitle')+' ('+tasks.filter(task=>task.done).length+'/'+tasks.length+')');
@@ -95,9 +99,10 @@ export function buildProjectPdf(project: Project, client: Client | undefined, pe
       line(y-.5);y+=2;
     }
   }
+
   // Footer avoids truncation/overlap even for long project names.
   const pages=doc.getNumberOfPages();
   for(let page=1;page<=pages;page++){doc.setPage(page);line(H-15);txt('JobsReport',M,H-9,8);font(8);doc.text(page+' / '+pages,W-M,H-9,{align:'right'})}
   const name=project.name.replace(/[^\p{L}\p{N}_-]+/gu,'_').slice(0,100)||'project';
-  return {doc,fileName:'Project_'+name+'.pdf'};
+  return {doc,fileName:'Project_'+name+(includeInternalNotes ? '_Internal' : '')+'.pdf'};
 }

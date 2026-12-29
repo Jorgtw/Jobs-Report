@@ -14,4 +14,7 @@ for(const lang of ['it','en','da','es','pl','tr'] as Language[]){
 const {doc}=buildProjectPdf({...project,checklist:Array.from({length:80},(_,i)=>({id:String(i),text:'Attività '+i+' '+ 'descrizione lunga '.repeat(5),done:i%2===0}))},client,personnel,'Impresa dimostrativa','it');
 assert(doc.getNumberOfPages()>2);
 fs.writeFileSync('scratch/project-sheet-long.pdf',Buffer.from(doc.output('arraybuffer')));
-console.log('PASS six languages plus multi-page project sheet');
+const internal=buildProjectPdf(project,client,personnel,'Impresa dimostrativa','en',new Date('2026-12-29'),true);
+assert.equal(internal.fileName,'Project_Pulizia_uffici_esempio_Internal.pdf');
+fs.writeFileSync('scratch/project-sheet-internal.pdf',Buffer.from(internal.doc.output('arraybuffer')));
+console.log('PASS six languages, internal notes opt-in, plus multi-page project sheet');

@@ -3,6 +3,7 @@ export const projects = {
   pdfTitle: "Project sheet",
   pdfContacts: "Contacts",
   pdfPersonnel: "Assigned personnel",
+  pdfWithNotes: "PDF with internal notes",
   contactsAndNotes: "Contacts and notes",
   personnelAndAccess: "Personnel and access",
   accessEveryoneNotice: "If no personnel are selected, all workers can create reports for this project.",

@@ -19,6 +19,17 @@ try {
     assert.equal(fs.readFileSync(await file.path()).subarray(0,5).toString(),'%PDF-');
     await file.saveAs('scratch/project-pdf-'+role+'.pdf');
     if(role!=='admin')assert.equal(await page.getByRole('button',{name:'New Project'}).count(),0);
+    const row=page.getByText('TEST project',{exact:true}).locator('../../..');
+    await row.locator('button').first().click();
+    if(role==='admin'){
+      const noteDownload=page.waitForEvent('download',{timeout:60000});
+      await page.getByRole('button',{name:'PDF with internal notes'}).click();
+      const f=await noteDownload;
+      assert.equal(f.suggestedFilename(),'Project_TEST_project_Internal.pdf');
+      await f.saveAs('scratch/project-pdf-admin-internal.pdf');
+    }else{
+      assert.equal(await page.getByRole('button',{name:'PDF with internal notes'}).count(),0);
+    }
   }
   assert.deepEqual(errors,[]);
   console.log('PASS project PDF actual mobile button: admin, supervisor and operator.');

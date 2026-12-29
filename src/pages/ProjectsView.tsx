@@ -78,12 +78,12 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
     setIsModalOpen(true);
   };
 
-  const handlePdf = async (project: Project) => {
+  const handlePdf = async (project: Project, withNotes = false) => {
     try {
       const [{ buildProjectPdf }, { saveAndShareFile }] = await Promise.all([
         import('../services/export/projectPdf'), import('../utils/fileDownloader')
       ]);
-      const { doc, fileName } = buildProjectPdf(project, clients.find(c => c.id === project.clientId), personnel, user.companyName, lang);
+      const { doc, fileName } = buildProjectPdf(project, clients.find(c => c.id === project.clientId), personnel, user.companyName, lang, new Date(), withNotes && (user.role === 'admin' || user.role === 'superadmin'));
       await saveAndShareFile(doc.output('blob'), fileName, 'application/pdf');
     } catch (error) {
       console.error('Project PDF generation failed', error);
@@ -207,6 +207,11 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
               </div>
             </div>
 
+            {editingProject?.notes?.trim() && (user.role === 'admin' || user.role === 'superadmin') && (
+              <div className="flex justify-end mb-3">
+                <button type="button" onClick={() => handlePdf(editingProject, true)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold text-slate-700 border border-slate-200 hover:bg-slate-50"><Printer size={16} /> {t('projects.pdfWithNotes')}</button>
+              </div>
+            )}
             {authService.can(user, 'update', 'projects') ? (
               <form onSubmit={handleSubmit} className="space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2">
