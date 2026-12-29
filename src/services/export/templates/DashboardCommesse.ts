@@ -2,336 +2,78 @@ import * as ExcelJS from 'exceljs';
 import { extraCostUndecidedLabel } from '../../extraWork';
 import { ReportData, ReportTemplate } from '../ReportEngine';
 import { getCatalogT } from '../i18n-catalog';
+import { adminExcelLabels } from '../adminExcelLabels';
+import { getExternalCostRows } from '../externalCostRows';
 import { applyHeaderStyle, applySubHeaderStyle, applyTableHeaderStyle, applyDataStyle, ReportStyles } from '../utils/formatters';
 
+const round=(v:number)=>Math.round(v*100)/100;
 export class DashboardCommesse implements ReportTemplate {
-  name = 'Dashboard Commesse';
-  type = 'ECONOMIC' as const;
-
-  async render(workbook: ExcelJS.Workbook, data: ReportData): Promise<void> {
-    const t = getCatalogT(data.language);
-
-    // --- FOGLIO 1: DASHBOARD COMMESSE ---
-    const sheetDash = workbook.addWorksheet(t.sheetDashboard, {
-      pageSetup: {
-        paperSize: 9, // A4
-        orientation: 'landscape',
-        fitToPage: true,
-        fitToWidth: 1,
-        fitToHeight: 0,
-        margins: {
-          left: 0.5, right: 0.5,
-          top: 0.5, bottom: 0.5,
-          header: 0.3, footer: 0.3
-        },
-        printTitlesRow: '1:4'
-      },
-      views: [
-        { state: 'frozen', xSplit: 2, ySplit: 4 }
-      ]
-    });
-
-    // Col width setup
-    sheetDash.columns = [
-      { width: 25 }, // Cliente (A)
-      { width: 35 }, // Progetto (B)
-      { width: 14 }, // Ore interne (C)
-      { width: 18 }, // Costo personale (D)
-      { width: 18 }, // Subappalti (E)
-      { width: 15 }, // Spese (F)
-      { width: 18 }, // Ricavo (G)
-      { width: 18 }, // Margine (H)
-      { width: 14 }  // Margine % (I)
-    ];
-
-    // Riga 1: Titolo
-    sheetDash.mergeCells('A1:I1');
-    const titleCell = sheetDash.getCell('A1');
-    titleCell.value = t.dashTitle;
-    applyHeaderStyle(titleCell);
-    sheetDash.getRow(1).height = 30;
-
-    // Riga 2: Info
-    sheetDash.mergeCells('A2:I2');
-    const subTitleCell = sheetDash.getCell('A2');
-
-    const dateRange = (data.filters?.startDate && data.filters?.endDate)
-      ? `${new Date(data.filters.startDate).toLocaleDateString()} - ${new Date(data.filters.endDate).toLocaleDateString()}`
-      : (data.filters?.['Dal'] && data.filters?.['Al'])
-        ? `${data.filters['Dal']} - ${data.filters['Al']}`
-        : t.allPeriod;
-
-    subTitleCell.value = `${t.periodPrefix}${dateRange}  |  ${t.companyPrefix}${data.companyName}  |  ${t.generatedPrefix}${new Date().toLocaleDateString()}`;
-    applySubHeaderStyle(subTitleCell);
-    sheetDash.getRow(2).height = 20;
-
-    sheetDash.getRow(3).height = 10;
-
-    // Intestazioni tabella principale
-    const headersDash = t.dashHeaders;
-    const headerRowIdx = 4;
-    headersDash.forEach((h, i) => {
-      const cell = sheetDash.getCell(headerRowIdx, i + 1);
-      cell.value = h;
-      applyTableHeaderStyle(cell, i <= 1 ? 'left' : 'center');
-    });
-    sheetDash.getRow(headerRowIdx).height = 22;
-
-    let currentRowDash = 5;
-
-    // Aggregazione dati per progetto
-    const projectStats = new Map<string, any>();
-    for (const p of data.projects) {
-      projectStats.set(p.id, {
-        clientId: p.clientId,
-        projectName: p.name,
-        hours: 0,
-        baseHours: 0,
-        extraRevenue: 0,
-        internalHours: 0,
-        personnelCost: 0,
-        subcontractorCost: 0,
-        expenses: 0,
-        ricavo: 0,
-        financialAgreement: p.financialAgreement,
-        sellingPrice: p.sellingPrice || 0
-      });
-    }
-
-    for (const r of data.summaries) {
-      if (!r.projectId) continue;
-      const stats = projectStats.get(r.projectId);
-      if (!stats) continue;
-
-      const isSub = !!r.subcontractorId;
-      const rHours = r.totalHours || 0;
-
-      stats.hours += rHours;
-      if (r.isExtraWork) stats.extraRevenue += r.revenue || 0;
-      else stats.baseHours += rHours;
-      if (!isSub) {
-        stats.internalHours += rHours;
-      }
-      stats.personnelCost += (r.personnelCost || 0);
-      stats.subcontractorCost += (r.subcontractorCost || 0);
-      stats.expenses += (r.totalExpenses || 0);
-    }
-
-    const firstDataRow = currentRowDash;
-    let hasMissingPersonnelCost = false;
-
-    for (const stats of Array.from(projectStats.values())) {
-      if (stats.hours === 0 && stats.ricavo === 0 && stats.extraRevenue === 0 && stats.expenses === 0) continue;
-
-      if (stats.financialAgreement === 'hourly') {
-        stats.ricavo = stats.baseHours * stats.sellingPrice + stats.extraRevenue;
-      } else {
-        stats.ricavo = stats.sellingPrice + stats.extraRevenue;
-      }
-
-      const row = sheetDash.getRow(currentRowDash);
-      const clientName = data.clients?.find((c: any) => c.id === stats.clientId)?.name || stats.clientId || '';
-
-      row.getCell(1).value = clientName;
-      applyDataStyle(row.getCell(1), 'left');
-
-      row.getCell(2).value = stats.projectName;
-      applyDataStyle(row.getCell(2), 'left');
-
-      const hoursCell = row.getCell(3);
-      hoursCell.value = Math.round(stats.internalHours * 10) / 10;
-      applyDataStyle(hoursCell, 'center');
-      hoursCell.numFmt = '0.0 "h"';
-
-      const costCell = row.getCell(4);
-      costCell.value = Math.round(stats.personnelCost * 100) / 100;
-      applyDataStyle(costCell, 'center');
-      costCell.numFmt = ReportStyles.currencyFormat;
-
-      if (stats.hours > 0 && stats.personnelCost === 0) {
-        hasMissingPersonnelCost = true;
-      }
-
-      // Subappalti: formula SUMIFS dal foglio Costi Esterni + costi orari subappalti
-      const subCell = row.getCell(5);
-      const subCost = stats.subcontractorCost || 0;
-      subCell.value = {
-        formula: `SUMIFS('${t.sheetExtCosts}'!F:F, '${t.sheetExtCosts}'!C:C, A${currentRowDash}, '${t.sheetExtCosts}'!D:D, B${currentRowDash}) + ${subCost}`
-      } as any;
-      applyDataStyle(subCell, 'center');
-      subCell.numFmt = ReportStyles.currencyFormat;
-
-      const expCell = row.getCell(6);
-      expCell.value = Math.round(stats.expenses * 100) / 100;
-      applyDataStyle(expCell, 'center');
-      expCell.numFmt = ReportStyles.currencyFormat;
-
-      const ricCell = row.getCell(7);
-      ricCell.value = Math.round(stats.ricavo * 100) / 100;
-      applyDataStyle(ricCell, 'center');
-      ricCell.numFmt = ReportStyles.currencyFormat;
-
-      // Margine = G - D - E - F
-      const margCell = row.getCell(8);
-      margCell.value = { formula: `G${currentRowDash}-D${currentRowDash}-E${currentRowDash}-F${currentRowDash}` } as any;
-      applyDataStyle(margCell, 'center');
-      margCell.numFmt = ReportStyles.currencyFormat;
-      margCell.font = { name: 'Arial', size: 10, bold: true };
-
-      // Margine % = Margine / Ricavo
-      const percCell = row.getCell(9);
-      percCell.value = { formula: `IFERROR(H${currentRowDash}/G${currentRowDash}, 0)` } as any;
-      applyDataStyle(percCell, 'center');
-      percCell.numFmt = '0.0%';
-
-      sheetDash.getRow(currentRowDash).height = 20;
-      currentRowDash++;
-    }
-
-    const lastDataRow = currentRowDash - 1;
-
-    // RIGA TOTALE GENERALE
-    sheetDash.mergeCells(`A${currentRowDash}:B${currentRowDash}`);
-    const totLabelCell = sheetDash.getCell(`A${currentRowDash}`);
-    totLabelCell.value = t.dashTotal;
-    totLabelCell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
-    totLabelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ReportStyles.colors.primaryDarkBlue } };
-    totLabelCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    totLabelCell.border = ReportStyles.borders.standard;
-
-    sheetDash.getCell(`B${currentRowDash}`).border = ReportStyles.borders.standard;
-
-    const colsToSum = ['C', 'D', 'E', 'F', 'G', 'H'];
-    colsToSum.forEach(col => {
-      const cell = sheetDash.getCell(`${col}${currentRowDash}`);
-      if (firstDataRow <= lastDataRow) {
-        cell.value = { formula: `SUM(${col}${firstDataRow}:${col}${lastDataRow})` } as any;
-      } else {
-        cell.value = 0;
-      }
-      cell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ReportStyles.colors.primaryDarkBlue } };
-      cell.border = ReportStyles.borders.standard;
-      cell.alignment = { vertical: 'middle', horizontal: 'center' };
-      if (col === 'C') cell.numFmt = '0.0 "h"';
-      else cell.numFmt = ReportStyles.currencyFormat;
-    });
-
-    // Totale Margine %
-    const totPercCell = sheetDash.getCell(`I${currentRowDash}`);
-    totPercCell.value = { formula: `IFERROR(H${currentRowDash}/G${currentRowDash}, 0)` } as any;
-    totPercCell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
-    totPercCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ReportStyles.colors.primaryDarkBlue } };
-    totPercCell.border = ReportStyles.borders.standard;
-    totPercCell.alignment = { vertical: 'middle', horizontal: 'center' };
-    totPercCell.numFmt = '0.0%';
-
-    sheetDash.getRow(currentRowDash).height = 24;
-    currentRowDash += 2;
-
-    // Note esplicative
-    const noteCell = sheetDash.getCell(`A${currentRowDash}`);
-    let footerText = t.dashNote.replace('{extSheet}', t.sheetExtCosts);
-    if (hasMissingPersonnelCost) {
-      footerText += t.dashWarning;
-    }
-    noteCell.value = footerText;
-    noteCell.font = { name: 'Arial', size: 9, italic: true };
-    if (hasMissingPersonnelCost) {
-      noteCell.font = { name: 'Arial', size: 9, italic: true, bold: true, color: { argb: 'FFFF0000' } };
-    }
-    sheetDash.getRow(currentRowDash).height = hasMissingPersonnelCost ? 28 : 16;
-    currentRowDash += 2;
-
-    // --- SEZIONE: RIEPILOGO STATI AMMINISTRATIVI ---
-    const statusCodes = ['Pending', 'ReadyToInvoice', 'Fatturato', 'Pagato', 'NonBillable'] as const;
-
-    sheetDash.mergeCells(`A${currentRowDash}:C${currentRowDash}`);
-    const statusSecTitle = sheetDash.getCell(`A${currentRowDash}`);
-    statusSecTitle.value = t.dashStatusSummaryTitle;
-    statusSecTitle.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
-    statusSecTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ReportStyles.colors.primaryDarkBlue } };
-    statusSecTitle.alignment = { vertical: 'middle', horizontal: 'left' };
-    sheetDash.getRow(currentRowDash).height = 24;
-    currentRowDash++;
-
-    // Intestazioni tabella stati
-    const statusHeaders = t.dashStatusHeaders;
-    statusHeaders.forEach((h, i) => {
-      const cell = sheetDash.getCell(currentRowDash, i + 1);
-      cell.value = h;
-      applyTableHeaderStyle(cell, i === 0 ? 'left' : 'center');
-    });
-    sheetDash.getRow(currentRowDash).height = 20;
-    currentRowDash++;
-
-    const firstStatusRow = currentRowDash;
-
-    for (const code of statusCodes) {
-      const row = sheetDash.getRow(currentRowDash);
-      const label = t.adminStatusLabels[code] || code;
-
-      // Filtra le voci con questo stato (considerando Pending come fallback)
-      const matching = data.summaries.filter(s => (s.invoiceStatus || 'Pending') === code);
-
-      // Conteggio distinto dei rapportini (evitando duplicazioni AW indipendentemente da underscore nell'ID)
-      const distinctReportsCount = new Set(matching.map(s => s.reportId || s.id.replace(/_main$|_aw_\d+$/, ''))).size;
-
-      // Somma ore effettive
-      const totalHours = matching.reduce((sum, s) => sum + (s.totalHours || 0), 0);
-
-      // Col 1: Stato
-      const c1 = row.getCell(1);
-      c1.value = label;
-      applyDataStyle(c1, 'left');
-
-      // Col 2: Numero rapportini
-      const c2 = row.getCell(2);
-      c2.value = distinctReportsCount;
-      applyDataStyle(c2, 'center');
-      c2.numFmt = '#,##0';
-
-      // Col 3: Totale ore
-      const c3 = row.getCell(3);
-      c3.value = Math.round(totalHours * 10) / 10;
-      applyDataStyle(c3, 'center');
-      c3.numFmt = '0.0 "h"';
-
-      row.height = 19;
-      currentRowDash++;
-    }
-
-    const lastStatusRow = currentRowDash - 1;
-
-    // Totale Sezione Stati
-    const totStatusRow = sheetDash.getRow(currentRowDash);
-    totStatusRow.height = 22;
-
-    const totStLabel = totStatusRow.getCell(1);
-    totStLabel.value = t.empSummaryTotal;
-    totStLabel.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-    totStLabel.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ReportStyles.colors.primaryDarkBlue } };
-    totStLabel.alignment = { vertical: 'middle', horizontal: 'left' };
-    totStLabel.border = ReportStyles.borders.standard;
-
-    const totStCount = totStatusRow.getCell(2);
-    totStCount.value = { formula: `SUM(B${firstStatusRow}:B${lastStatusRow})` } as any;
-    totStCount.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-    totStCount.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ReportStyles.colors.primaryDarkBlue } };
-    totStCount.alignment = { vertical: 'middle', horizontal: 'center' };
-    totStCount.border = ReportStyles.borders.standard;
-    totStCount.numFmt = '#,##0';
-
-    const totStHours = totStatusRow.getCell(3);
-    totStHours.value = { formula: `SUM(C${firstStatusRow}:C${lastStatusRow})` } as any;
-    totStHours.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-    totStHours.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ReportStyles.colors.primaryDarkBlue } };
-    totStHours.alignment = { vertical: 'middle', horizontal: 'center' };
-    totStHours.border = ReportStyles.borders.standard;
-    totStHours.numFmt = '0.0 "h"';
-    if (data.summaries.some(row => row.extraCompensationUndecided)) {
-      sheetDash.addRow([extraCostUndecidedLabel(data.language)]);
-    }
+ name='Dashboard Commesse';
+ type='ECONOMIC' as const;
+ async render(workbook:ExcelJS.Workbook,data:ReportData):Promise<void>{
+  const t=getCatalogT(data.language), L=adminExcelLabels(data.language);
+  const sheet=workbook.addWorksheet(t.sheetDashboard,{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:4'},views:[{state:'frozen',xSplit:2,ySplit:4}]});
+  sheet.columns=[22,23,10,10,10,13,16,11,13,13,11,10].map(width=>({width}));
+  sheet.getColumn(12).hidden=true;
+  const title=(row:number,end:string,value:string,sub=false)=>{
+   sheet.mergeCells('A'+row+':'+end+row);const c=sheet.getCell('A'+row);c.value=value;
+   (sub?applySubHeaderStyle:applyHeaderStyle)(c);c.alignment={wrapText:true,vertical:'middle'};sheet.getRow(row).height=sub?26:29;
+  };
+  title(1,'K',t.dashTitle);
+  const range=data.filters?.startDate&&data.filters?.endDate?data.filters.startDate+' - '+data.filters.endDate:t.allPeriod;
+  title(2,'K',t.periodPrefix+range+' | '+t.companyPrefix+data.companyName+' | '+t.generatedPrefix+new Date().toLocaleDateString(),true);
+  const headers=[...t.dashHeaders.slice(0,3),L.externalHours,L.totalHours,...t.dashHeaders.slice(3,6),L.expectedRevenue,L.estimatedMargin,L.estimatedMarginPct,'project_id'];
+  const header=(n:number,labels:string[])=>{labels.forEach((v,i)=>{const c=sheet.getCell(n,i+1);c.value=v;applyTableHeaderStyle(c);c.alignment={vertical:'middle',horizontal:'center',wrapText:true};});sheet.getRow(n).height=33;};
+  header(4,headers);
+  const external=getExternalCostRows(data);
+  const extSheet=t.sheetExtCosts.replace(/'/g,"''");
+  const totals=Array(8).fill(0) as number[];
+  const validStatus=(s:string|undefined)=>s||'Pending';
+  const billable=(r:any,p:any)=>!p.isInternal&&!r.isInternal&&validStatus(r.invoiceStatus)!=='NonBillable';
+  const hourlyValue=(r:any,p:any)=>billable(r,p)?(r.isExtraWork?(r.extraWorkStatus==='APPROVED'?r.revenue||0:0):p.financialAgreement==='hourly'?(r.totalHours||0)*(p.sellingPrice||0):0):0;
+  let row=5,missing=false;
+  for(const p of data.projects){
+   const entries=data.summaries.filter(r=>r.projectId===p.id);
+   const costs=external.filter(r=>r.projectId===p.id);
+   if(!entries.length&&!costs.length)continue;
+   const internal=round(entries.filter(r=>!r.subcontractorId).reduce((s,r)=>s+(r.totalHours||0),0));
+   const outside=round(entries.filter(r=>!!r.subcontractorId).reduce((s,r)=>s+(r.totalHours||0),0));
+   const staff=round(entries.reduce((s,r)=>s+(r.personnelCost||0),0));
+   const supplier=round(costs.reduce((s,r)=>s+r.amount,0));
+   const expenses=round(entries.reduce((s,r)=>s+(r.totalExpenses||0),0));
+   const revenue=round(entries.reduce((s,r)=>s+hourlyValue(r,p),0)+(p.financialAgreement==='fixed'&&entries.some(r=>!r.isExtraWork&&billable(r,p))?(p.sellingPrice||0):0));
+   const margin=round(revenue-staff-supplier-expenses), marginPct=revenue?margin/revenue:0;
+   const costFormula="SUMIF('"+extSheet+"'!L:L,L"+row+",'"+extSheet+"'!J:J)";
+   const client=data.clients?.find(x=>x.id===p.clientId)?.name||p.clientId||'';
+   sheet.getRow(row).values=[client,p.name,internal,outside,{formula:'SUM(C'+row+':D'+row+')',result:internal+outside},staff,{formula:costFormula,result:supplier},expenses,revenue,{formula:'I'+row+'-SUM(F'+row+':H'+row+')',result:margin},{formula:'IFERROR(J'+row+'/I'+row+',0)',result:marginPct},p.id];
+   for(let j=1;j<=11;j++){const c=sheet.getCell(row,j);applyDataStyle(c,j<=2?'left':'right');c.alignment={...c.alignment,wrapText:true};if(j>=3)c.numFmt=j<=5?'0.00 "h"':j===11?'0.0%':ReportStyles.currencyFormat;}
+   sheet.getRow(row).height=26;
+   [internal,outside,internal+outside,staff,supplier,expenses,revenue,margin].forEach((v,i)=>totals[i]+=v);
+   missing ||= entries.some(r=>!r.subcontractorId&&r.totalHours>0&&r.personnelCost===0&&(!r.compensationMethod||r.compensationMethod==='HOURLY'));
+   row++;
   }
+  const last=row-1;
+  sheet.mergeCells('A'+row+':B'+row);sheet.getCell('A'+row).value=t.dashTotal;
+  for(let j=3;j<=10;j++){const c=sheet.getCell(row,j),col=String.fromCharCode(64+j);c.value=last>=5?{formula:'SUM('+col+'5:'+col+last+')',result:round(totals[j-3])} as any:0;c.numFmt=j<=5?'0.00 "h"':ReportStyles.currencyFormat;}
+  sheet.getCell(row,11).value={formula:'IFERROR(J'+row+'/I'+row+',0)',result:totals[6]?totals[7]/totals[6]:0} as any;sheet.getCell(row,11).numFmt='0.0%';
+  function totalStyle(n:number,cols:number){for(let j=1;j<=cols;j++){const c=sheet.getCell(n,j);c.font={name:'Arial',size:10,bold:true,color:{argb:'FF000000'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF2F2F2'}};c.border=ReportStyles.borders.standard;}sheet.getRow(n).height=24;}
+  totalStyle(row,11);
+  row+=2;title(row++,'K',L.note+(missing?' '+t.dashWarning:''),true);if(missing)sheet.getRow(row-1).height=40;
+  row++;title(row++,'K',t.dashStatusSummaryTitle);
+  header(row,[...t.dashStatusHeaders,L.statusValue]);sheet.getRow(row).height=42;row++;
+  const start=row;
+  for(const status of ['Pending','ReadyToInvoice','Fatturato','Pagato','NonBillable'] as const){
+   const entries=data.summaries.filter(r=>validStatus(r.invoiceStatus)===status);
+   const value=round(entries.reduce((s,r)=>{const p=data.projects.find(x=>x.id===r.projectId);return s+(p?.financialAgreement==='hourly'?hourlyValue(r,p):0);},0));
+   const hours=round(entries.reduce((s,r)=>s+(r.totalHours||0),0));
+   sheet.getRow(row).values=[t.adminStatusLabels[status]||status,new Set(entries.map(r=>r.reportId||r.id.replace(/_main$|_aw_\d+$/,''))).size,hours,value];
+   for(let j=1;j<=4;j++){const c=sheet.getCell(row,j);applyDataStyle(c,j===1?'left':'right');if(j===3)c.numFmt='0.00 "h"';if(j===4)c.numFmt=ReportStyles.currencyFormat;}
+   sheet.getRow(row).height=24;row++;
+  }
+  sheet.getCell(row,1).value=t.empSummaryTotal;
+  for(let j=2;j<=4;j++){const col=String.fromCharCode(64+j),c=sheet.getCell(row,j);c.value={formula:'SUM('+col+start+':'+col+(row-1)+')',result:round(Array.from({length:row-start},(_,i)=>Number(sheet.getCell(start+i,j).value)||0).reduce((s,v)=>s+v,0))} as any;if(j===3)c.numFmt='0.00 "h"';if(j===4)c.numFmt=ReportStyles.currencyFormat;}
+  totalStyle(row,4);row+=2;title(row++,'K',L.statusNote,true);
+  if(data.summaries.some(r=>r.extraCompensationUndecided))title(row++,'K',extraCostUndecidedLabel(data.language),true);
+  sheet.pageSetup.printArea='A1:K'+(row-1);
+ }
 }
-

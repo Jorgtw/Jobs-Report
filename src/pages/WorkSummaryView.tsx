@@ -256,6 +256,8 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
           summaries: filteredData,
           projects: projects.filter((p: any) => filteredData.some((s: any) => s.projectId === p.id)),
           workers: users,
+          subcontractors,
+          printFriendly: true,
           clients: clients,
           filters: activeFilters as any,
           language: lang

@@ -208,6 +208,7 @@ export interface ReportSummary {
   cost: number;
   overtimeHours: number;
   overtimeCost: number;
+  hourlyCost?: number;
   projectId: string;
   activityType?: string;
   isInternal?: boolean;

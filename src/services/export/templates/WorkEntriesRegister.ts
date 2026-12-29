@@ -2,6 +2,7 @@ import * as ExcelJS from 'exceljs';
 import { extraWorkLabel } from '../../extraWork';
 import { ReportData, ReportTemplate } from '../ReportEngine';
 import { getCatalogT } from '../i18n-catalog';
+import { adminExcelLabels } from '../adminExcelLabels';
 import { getISOWeek, parseDateSafe } from '../utils/dateUtils';
 
 export class WorkEntriesRegister implements ReportTemplate {
@@ -10,6 +11,7 @@ export class WorkEntriesRegister implements ReportTemplate {
 
   async render(workbook: ExcelJS.Workbook, data: ReportData): Promise<void> {
     const t = getCatalogT(data.language);
+    const L = adminExcelLabels(data.language);
     const sheet = workbook.addWorksheet(t.sheetEntries, {
       pageSetup: {
         paperSize: 8 as ExcelJS.PaperSize, // A3
@@ -30,7 +32,7 @@ export class WorkEntriesRegister implements ReportTemplate {
     });
 
     // Riga 1: Titolo
-    sheet.mergeCells('A1:W1');
+    sheet.mergeCells('A1:Y1');
     const titleCell = sheet.getCell('A1');
     titleCell.value = t.entriesTitle;
     titleCell.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -39,7 +41,7 @@ export class WorkEntriesRegister implements ReportTemplate {
     sheet.getRow(1).height = 30;
 
     // Riga 2: Sottotitolo (uso interno)
-    sheet.mergeCells('A2:W2');
+    sheet.mergeCells('A2:Y2');
     const subTitleCell = sheet.getCell('A2');
     subTitleCell.value = `${t.internalUseOnly}  |  ${t.companyPrefix}${data.companyName}  |  ${t.generatedPrefix}${new Date().toLocaleDateString()}`;
     subTitleCell.font = { name: 'Arial', size: 10, italic: true, color: { argb: 'FFFFFFFF' } };
@@ -128,7 +130,9 @@ export class WorkEntriesRegister implements ReportTemplate {
         dettaglioSpese,                              // 20. Dettaglio Spese
         statusLabel,                                 // 21. Stato amministrativo
         r.notes || '',                               // 22. Note
-        r.isExtraWork ? totalHours : 0               // 23. Ore lavori extra
+        r.isExtraWork ? totalHours : 0,              // 23. Ore lavori extra
+        r.subcontractorId ? L.external : L.internal,
+        data.subcontractors?.find(s => s.id === r.subcontractorId)?.name || ''
       ]);
     }
 
@@ -140,17 +144,17 @@ export class WorkEntriesRegister implements ReportTemplate {
       headerRow: true,
       totalsRow: false,
       style: {
-        theme: 'TableStyleMedium2',
+        theme: data.printFriendly ? 'TableStyleLight1' : 'TableStyleMedium2',
         showRowStripes: true,
       },
-      columns: [...t.entriesHeaders, extraWorkLabel(data.language)].map(name => ({ name, filterButton: true })),
+      columns: [...t.entriesHeaders, extraWorkLabel(data.language), L.workerType, L.supplier].map(name => ({ name, filterButton: true })),
       rows: tableRows
     });
 
     // Larghezza colonne
     const colWidths = [
       16, 12, 16, 12, 12, 12, 12, 15, 15, 12, 12, // 1-11
-      25, 30, 40, 15, 20, 25, 12, 14, 40, 22, 30, 18  // 12-23
+      25, 30, 40, 15, 20, 25, 12, 14, 40, 22, 30, 18, 18, 25  // 12-25
     ];
     colWidths.forEach((w, i) => {
       sheet.getColumn(i + 1).width = w;
@@ -168,6 +172,7 @@ export class WorkEntriesRegister implements ReportTemplate {
     // Spese (Col 19)
     sheet.getColumn(19).numFmt = '#,##0.00';
     sheet.getColumn(23).numFmt = '0.0 "h"';
+    const noteRow=sheet.rowCount+2;sheet.mergeCells('A'+noteRow+':Y'+noteRow);sheet.getCell('A'+noteRow).value=L.hoursNote;sheet.getCell('A'+noteRow).font={italic:true,color:{argb:'FF000000'}};
   }
 }
 

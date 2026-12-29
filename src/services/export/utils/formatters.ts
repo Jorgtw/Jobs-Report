@@ -69,3 +69,28 @@ export const applyDataStyle = (cell: ExcelJS.Cell, alignment: 'left' | 'center' 
   cell.border = ReportStyles.borders.standard;
   cell.alignment = { vertical: 'middle', horizontal: alignment };
 };
+
+/** Only the administrative Work Summary export opts into this print palette. */
+export function applyPrintFriendlyWorkbook(workbook: ExcelJS.Workbook) {
+  workbook.eachSheet(sheet => {
+    sheet.eachRow({ includeEmpty: false }, row => {
+      row.eachCell({ includeEmpty: false }, cell => {
+        const fill = cell.fill;
+        if (fill?.type === 'pattern' && fill.pattern === 'solid' && fill.fgColor?.argb) {
+          const rgb = fill.fgColor.argb.slice(-6);
+          if (/^[0-9A-Fa-f]{6}$/.test(rgb) && rgb.toUpperCase() !== 'FFFFFF') {
+            const colors = [0,2,4].map(i => parseInt(rgb.slice(i,i+2),16));
+            const dark = Math.min(...colors) < 120;
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: dark ? 'FFFFFFFF' : 'FFF2F2F2' } };
+          }
+        }
+        if (cell.font?.color?.argb?.toUpperCase() === 'FFFFFFFF') cell.font = {...cell.font, color: {argb:'FF000000'}};
+      });
+    });
+    for (const table of sheet.getTables() as unknown as ExcelJS.Table[]) {
+      table.style = {...table.style, theme:'TableStyleLight1',showRowStripes:false};
+      table.commit();
+    }
+    if (sheet.pageSetup.paperSize === 9) sheet.pageSetup.blackAndWhite = true;
+  });
+}

@@ -1,7 +1,8 @@
 import * as ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 
-import { ReportSummary } from '../../types';
+import { ReportSummary, Subcontractor } from '../../types';
+import { applyPrintFriendlyWorkbook } from './utils/formatters';
 
 export interface ReportFilters {
   startDate?: string;
@@ -28,6 +29,8 @@ export interface ReportData {
   workers: any[]; 
   clients?: any[];
   externalCosts?: ExternalCost[];
+  subcontractors?: Subcontractor[];
+  printFriendly?: boolean;
   filters?: ReportFilters;
   companyName: string;
   language?: string;
@@ -71,6 +74,7 @@ export class ProfessionalReportEngine {
 
     // Render template
     await template.render(this.workbook, data);
+    if (data.printFriendly) applyPrintFriendlyWorkbook(this.workbook);
 
     // Generate blob
     const buffer = await this.workbook.xlsx.writeBuffer();
@@ -90,6 +94,7 @@ export class ProfessionalReportEngine {
       await template.render(this.workbook, data);
     }
 
+    if (data.printFriendly) applyPrintFriendlyWorkbook(this.workbook);
     const buffer = await this.workbook.xlsx.writeBuffer();
     saveAs(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${filename}.xlsx`);
   }
