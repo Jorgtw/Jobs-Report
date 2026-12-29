@@ -142,5 +142,11 @@ export const auth = {
   companyStatusInactive: "Pasif",
   companyStatusPending: "Kurulum devam ediyor",
   companyStatusUnavailable: "Kullanılamıyor",
-  companyIdLabel: "Firma ID (Kiracı UUID)"
+  companyIdLabel: "Firma ID (Kiracı UUID)",
+  accessAccountConfigured: "Erişim yapılandırıldı",
+  accessAccountMissing: "Erişim yok",
+  enablePersonnelAccess: "Uygulama erişimini etkinleştir",
+  generatePersonnelCredentials: "Kullanıcı adı ve parola oluştur",
+  accessOptionalHint: "Personeli giriş bilgileri olmadan kaydedip erişimi daha sonra etkinleştirebilirsiniz.",
+  accessExternalOnlyWorker: "Harici personel yalnızca çalışan olarak erişebilir."
 } as const;

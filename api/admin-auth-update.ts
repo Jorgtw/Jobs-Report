@@ -96,7 +96,9 @@ export default async function handler(req: any, res: any) {
     // Provision access for a saved worker, never by attaching an arbitrary email account.
     const ensureWorkerAccount = async (worker: any, password?: string) => {
       if (worker.access_deleted_at) throw new Error('ACCESS_WORKER_INACTIVE');
-      if (!worker.username || !worker.email || !worker.company_id) throw new Error('ACCESS_EMAIL_REQUIRED');
+      if (!validUsername(normalizeUsername(worker.username))) throw new Error('ACCESS_USERNAME_INVALID');
+      if (!worker.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(worker.email) || !worker.company_id) throw new Error('ACCESS_EMAIL_REQUIRED');
+      if (worker.subcontractor_id && !['operator','worker'].includes(String(worker.role).toLowerCase())) throw new Error('ACCESS_EXTERNAL_ROLE_NOT_ALLOWED');
       if (worker.status !== 'active') throw new Error('ACCESS_WORKER_INACTIVE');
       const { data: protectedRoles, error: roleError } = await supabaseAdmin.from('user_roles')
         .select('role').in('user_id', [worker.id, worker.auth_id].filter(Boolean)).eq('role', 'superadmin');
@@ -121,7 +123,7 @@ export default async function handler(req: any, res: any) {
         if (error || !data?.user) throw new Error('ACCESS_CREATE_FAILED');
         authId = data.user.id;
         const { data: linked, error: linkError } = await supabaseAdmin.from('workers')
-          .update({ auth_id: authId }).eq('id', worker.id).is('auth_id', null).select('id').single();
+          .update({ auth_id: authId, username: normalizeUsername(worker.username), email: worker.email }).eq('id', worker.id).is('auth_id', null).select('id').single();
         if (linkError || !linked) {
           await supabaseAdmin.auth.admin.deleteUser(authId);
           throw new Error('ACCESS_LINK_FAILED');
@@ -198,7 +200,7 @@ export default async function handler(req: any, res: any) {
       // Server-side retrieval of target worker from Database (never trust client payload)
       const { data: targetWorker, error: targetDbError } = await supabaseAdmin
         .from('workers')
-        .select('id, auth_id, email, company_id, name, username, role, status, access_deleted_at')
+        .select('id, auth_id, email, company_id, name, username, role, status, access_deleted_at, subcontractor_id')
         .eq('id', targetUserId)
         .maybeSingle();
 
@@ -248,13 +250,19 @@ export default async function handler(req: any, res: any) {
         if (conflictError) throw conflictError;
         if (conflict) return res.status(409).json({ error: 'ACCESS_USERNAME_EXISTS' });
       }
+      const effectiveSubcontractor = updates.subcontractor_id !== undefined ? updates.subcontractor_id : targetWorker.subcontractor_id;
+      const effectiveRole = String(updates.role || targetWorker.role || 'operator').toLowerCase();
+      if (effectiveSubcontractor && !['operator','worker'].includes(effectiveRole)) return res.status(403).json({error:'ACCESS_EXTERNAL_ROLE_NOT_ALLOWED'});
       await assertExclusiveAccount(supabaseAdmin, targetWorker);
       // 3. Handle sensitive Auth updates (email / password) with strict verification
       const isAuthUpdate = !!updates.password;
       if (isAuthUpdate) {
         targetWorker.auth_id = await ensureWorkerAccount({
           ...targetWorker,
-          email: targetWorker.email || updates.email,
+          username: updates.username ?? targetWorker.username,
+          email: updates.email ?? targetWorker.email,
+          subcontractor_id: effectiveSubcontractor,
+          role: effectiveRole,
           status: updates.status || targetWorker.status
         }, updates.password);
 
@@ -366,7 +374,7 @@ export default async function handler(req: any, res: any) {
       // 1. Fetch worker data from database
       const { data: worker, error: workerErr } = await supabaseAdmin
         .from('workers')
-        .select('id, email, name, auth_id, username, company_id, role, status, access_deleted_at')
+        .select('id, email, name, auth_id, username, company_id, role, status, access_deleted_at, subcontractor_id')
         .eq('id', targetUserId)
         .maybeSingle();
 

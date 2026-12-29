@@ -142,5 +142,11 @@ export const auth = {
   companyStatusInactive: "Inactive",
   companyStatusPending: "Setup in progress",
   companyStatusUnavailable: "Unavailable",
-  companyIdLabel: "Company ID (Tenant UUID)"
+  companyIdLabel: "Company ID (Tenant UUID)",
+  accessAccountConfigured: "Access configured",
+  accessAccountMissing: "No app access",
+  enablePersonnelAccess: "Enable app access",
+  generatePersonnelCredentials: "Generate username and password",
+  accessOptionalHint: "You can register personnel without login credentials and enable access later.",
+  accessExternalOnlyWorker: "External personnel can only access the app as workers."
 } as const;

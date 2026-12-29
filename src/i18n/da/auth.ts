@@ -142,5 +142,11 @@ export const auth = {
   companyStatusInactive: "Inaktiv",
   companyStatusPending: "Opsætning i gang",
   companyStatusUnavailable: "Ikke tilgængelig",
-  companyIdLabel: "Virksomheds-ID (Tenant UUID)"
+  companyIdLabel: "Virksomheds-ID (Tenant UUID)",
+  accessAccountConfigured: "Adgang oprettet",
+  accessAccountMissing: "Ingen adgang",
+  enablePersonnelAccess: "Aktivér appadgang",
+  generatePersonnelCredentials: "Generér brugernavn og adgangskode",
+  accessOptionalHint: "Du kan registrere personale uden login og aktivere adgang senere.",
+  accessExternalOnlyWorker: "Eksternt personale kan kun få adgang som medarbejdere."
 } as const;

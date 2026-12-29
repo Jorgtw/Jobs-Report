@@ -26,6 +26,7 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [enableAccess, setEnableAccess] = useState(true);
   const [accessMessage, setAccessMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [sendStatus, setSendStatus] = useState<Record<string, 'success' | 'error'>>({});
 
@@ -57,11 +58,22 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
   });
 
   const isEditingDemo = !!editingId && formData.username?.toLowerCase().includes('demo');
+  const editingAccount = users.find(u => u.id === editingId);
+  const hasAccount = !!editingAccount?.authId;
+  const accessRequested = hasAccount || enableAccess;
+  const generateCredentials = () => {
+    const bytes=crypto.getRandomValues(new Uint8Array(16));
+    const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+    const base=formData.name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'.').replace(/^\.+|\.+$/g,'').slice(0,40)||'worker';
+    setFormData(f=>({...f,username:f.username.trim()||base+'.'+hex.slice(0,8),password:'Aa9!'+hex.slice(8)}));
+    setShowPassword(true);
+  };
 
   const handleEdit = (u: User) => {
     setAccessMessage(null);
     setShowPassword(false);
     setEditingId(u.id);
+    setEnableAccess(!!u.authId);
     setFormData({
       name: u.name,
       username: u.username,
@@ -105,7 +117,8 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
       ACCESS_IDENTITY_MISMATCH: 'accessProtectedAccount',
       ACCESS_SHARED_ACCOUNT: 'accessProtectedAccount',
       ACCESS_USERNAME_INVALID: 'usernameRules',
-      ACCESS_USERNAME_EXISTS: 'registrationExists'
+      ACCESS_USERNAME_EXISTS: 'registrationExists',
+      ACCESS_EXTERNAL_ROLE_NOT_ALLOWED: 'accessExternalOnlyWorker'
     };
     return code.startsWith('ACCESS_') ? t(`auth.${messages[code] || 'accessSetupFailed'}`) : `${t('common.saveError')} ${code}`;
   };
@@ -136,19 +149,27 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
     e.preventDefault();
     if (isSaving || sendingId) return;
     const sendInstructions = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'send';
-    if (sendInstructions && formData.password.trim().length < 6) {
+    if (accessRequested && (!formData.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim()))) {
+      setAccessMessage({type:'error',text:t('auth.accessEmailRequired')});return;
+    }
+    if (accessRequested && !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(formData.username.trim().toLowerCase())) {
+      setAccessMessage({type:'error',text:t('auth.usernameRules')});return;
+    }
+    if ((sendInstructions || (accessRequested && !hasAccount)) && formData.password.trim().length < 6) {
       setAccessMessage({ type: 'error', text: t('auth.accessPasswordTooShort') });
       return;
     }
     setIsSaving(true);
     setAccessMessage(null);
     try {
-      const isPasswordSet = typeof formData.password === 'string' && formData.password.trim() !== '';
+      const isPasswordSet = accessRequested && typeof formData.password === 'string' && formData.password.trim() !== '';
       const data = {
         ...formData,
+        username: accessRequested ? formData.username.trim().toLowerCase() : editingAccount?.username || undefined,
+        role: formData.subcontractorId ? 'operator' as Role : formData.role,
         // The send endpoint sets the exact password included in the email.
         password: isPasswordSet && !sendInstructions ? formData.password : undefined,
-        subcontractorId: formData.subcontractorId || undefined
+        subcontractorId: formData.subcontractorId || null
       };
       const isSensitive = !!(editingId && (
         isPasswordSet ||
@@ -170,9 +191,12 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
           setIsUpgradeModalOpen(true);
           return;
         }
-        const saved = await db.addUser(data);
+        // Save the personnel record first so a failed account setup can be retried on the same record.
+        const saved = await db.addUser({...data,password:undefined});
         savedId = saved.id;
         setEditingId(savedId);
+        setUsers((await db.getUsers()).filter(account=>!account.accessDeleted));
+        if (isPasswordSet && !sendInstructions) await db.updateUser(saved.id,{password:formData.password});
       }
       setUsers((await db.getUsers()).filter(account => !account.accessDeleted));
       if (sendInstructions && savedId) {
@@ -201,6 +225,7 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
       return;
     }
     setEditingId(null);
+    setEnableAccess(true);
     setFormData({
       name: '',
       username: '',
@@ -255,8 +280,9 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
                   {u.phone && <span className="text-sm text-slate-500 font-medium ml-2 font-normal">• {u.phone}</span>}
                 </h3>
                 <p className="text-xs text-slate-500 font-medium mt-1 truncate capitalize">
-                  {t(`projects.role${u.role.charAt(0).toUpperCase() + u.role.slice(1)}` as any)} • {u.subcontractorId ? sub?.name || t('projects.personSubcontractor') : t('projects.personInternal')}
+                  {t(`projects.role${(u.role||'operator').charAt(0).toUpperCase() + (u.role||'operator').slice(1)}` as any)} • {u.subcontractorId ? sub?.name || t('projects.personSubcontractor') : t('projects.personInternal')}
                 </p>
+                <span className={'text-[10px] font-semibold '+(u.authId?'text-emerald-700':'text-slate-500')}>{t(u.authId?'auth.accessAccountConfigured':'auth.accessAccountMissing')}</span>
               </div>
               <div className="flex gap-2 shrink-0 ml-4 items-center">
                 {u.email && (
@@ -283,7 +309,7 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
                     <UserIcon size={18} />
                   </button>
                 )}
-                <button onClick={() => handleEdit(u)} className="p-2 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"><Pencil size={18} /></button>
+                <button aria-label={t('projects.personnelEdit')} onClick={() => handleEdit(u)} className="p-2 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"><Pencil size={18} /></button>
                 <button onClick={() => handleDelete(u.id)} className="p-2 text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"><Trash2 size={18} /></button>
               </div>
             </div>
@@ -320,9 +346,12 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
                     onChange={e => {
                       const subId = e.target.value;
                       const sub = subcontractors.find(s => s.id === subId);
+                      if (!hasAccount && subId) setEnableAccess(false);
                       setFormData({
                         ...formData,
                         subcontractorId: subId,
+                        role: subId ? 'operator' : formData.role,
+                        password: !hasAccount && subId ? '' : formData.password,
                         hourlyRate: sub ? sub.amount : (subId === "" ? 0 : formData.hourlyRate)
                       });
                     }}
@@ -335,7 +364,7 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
                   </select>
                 </FullWidthField>
                 <FullWidthField label={t('projects.personRole')}>
-                  <select required value={formData.role} onChange={e => setFormData({ ...formData, role: e.target.value as Role })} disabled={isEditingDemo} className={inputClasses}>
+                  <select required value={formData.role} onChange={e => setFormData({ ...formData, role: e.target.value as Role })} disabled={isEditingDemo || !!formData.subcontractorId} className={inputClasses}>
                     <option value="operator">{t('projects.roleOperator')}</option>
                     <option value="supervisor">{t('projects.roleSupervisor')}</option>
                     <option value="admin">{t('projects.roleAdmin')}</option>
@@ -345,7 +374,7 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
                   <input type="tel" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} className={inputClasses} />
                 </FullWidthField>
                 <FullWidthField label={t('projects.personEmail')}>
-                  <input type="email" required={!formData.subcontractorId} value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} className={inputClasses} />
+                  <input type="email" required={accessRequested} value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} className={inputClasses} />
                 </FullWidthField>
                 <FullWidthField label={t('projects.personRate')}>
                   <div className="flex items-center gap-2">
@@ -372,20 +401,23 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
                 </div>
               </div>
 
-              {/* Access and Security Section (Internal Personnel only) */}
-              {!formData.subcontractorId && (
-                <div className="mt-4 pt-6 border-t">
+              {/* Access is optional for both internal and external personnel. */}
+              <div className="mt-4 pt-6 border-t">
                   <div className="flex items-center gap-2 mb-4">
                     <div className="w-1.5 h-4 bg-blue-600 rounded-full" />
                     <h3 className="text-xs font-bold text-slate-900 uppercase tracking-tight">{t('projects.accessAndSecurity')}</h3>
                   </div>
 
+                  {!hasAccount && <label className="flex items-center gap-2 text-sm font-bold text-slate-800 mb-3"><input type="checkbox" checked={enableAccess} onChange={e=>{setEnableAccess(e.target.checked);if(!e.target.checked){setFormData(f=>({...f,password:''}));setShowPassword(false);}}}/>{t('auth.enablePersonnelAccess')}</label>}
+                  {!accessRequested && <p className="text-xs text-slate-500">{t('auth.accessOptionalHint')}</p>}
+                  {accessRequested && <>
                   {editingId && (
                     <div className="bg-blue-50 text-blue-700 p-3 rounded-xl text-[10px] font-bold border border-blue-100 flex items-start gap-2 mb-4">
                       <AlertCircle size={14} className="shrink-0" />
                       {t('auth.loginCredentialsWarning')}
                     </div>
                   )}
+                  {!hasAccount && <button type="button" className="mb-3 px-3 py-2 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold" onClick={generateCredentials}>{t('auth.generatePersonnelCredentials')}</button>}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 bg-slate-50/50 p-4 rounded-2xl border border-slate-100">
                     <FullWidthField label={t('projects.personUsername')}>
                       <input type="text" required value={formData.username} onChange={e => setFormData({ ...formData, username: e.target.value })} disabled={isEditingDemo} className={inputClasses} />
@@ -397,11 +429,12 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
                             type={showPassword ? 'text' : 'password'}
                             autoComplete="new-password"
                             minLength={6}
+                            required={!hasAccount}
                             value={formData.password}
                             onChange={e => setFormData({ ...formData, password: e.target.value })}
                             disabled={isEditingDemo}
                             className={inputClasses}
-                            placeholder={editingId ? t('auth.passwordChangeHint') : ''}
+                            placeholder={hasAccount ? t('auth.passwordChangeHint') : ''}
                           />
                           <button type="button" onClick={() => setShowPassword(value => !value)} aria-label={t(showPassword ? 'auth.hideAccessPassword' : 'auth.showAccessPassword')} aria-pressed={showPassword} className="shrink-0 p-2 text-slate-600 rounded-lg hover:bg-slate-100">
                             {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
@@ -425,8 +458,8 @@ const PersonnelView: React.FC<PersonnelViewProps> = ({ user, onImpersonate }) =>
                       </div>
                     )}
                   </div>
+                  </>}
                 </div>
-              )}
 
               <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-6 border-t mt-4">
                 <div className="flex items-center gap-3">

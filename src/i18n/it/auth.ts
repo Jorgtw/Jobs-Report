@@ -142,5 +142,11 @@ export const auth = {
   companyStatusInactive: "Non attiva",
   companyStatusPending: "Configurazione in corso",
   companyStatusUnavailable: "Non disponibile",
-  companyIdLabel: "ID Azienda (Tenant UUID)"
+  companyIdLabel: "ID Azienda (Tenant UUID)",
+  accessAccountConfigured: "Accesso configurato",
+  accessAccountMissing: "Senza accesso",
+  enablePersonnelAccess: "Abilita accesso all’app",
+  generatePersonnelCredentials: "Genera utente e password",
+  accessOptionalHint: "Puoi registrare il personale anche senza credenziali e abilitarle in seguito.",
+  accessExternalOnlyWorker: "Il personale esterno può accedere solo come operaio."
 };

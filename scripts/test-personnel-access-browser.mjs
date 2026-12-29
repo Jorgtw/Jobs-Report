@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';import {createServer} from 'vite';import {chromium} from 'playwright';
+const server=await createServer({configFile:'scripts/role-privacy.config.ts'});await server.listen();
+try{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
+try{const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{await d.accept()});await page.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:5198'?r.continue():r.abort());
+await page.goto('http://127.0.0.1:5198/scripts/fixtures/role-privacy.html?lang=en&role=admin#/personnel');
+const row=(name)=>page.getByRole('heading',{name,exact:true}).locator('../..');
+await row('TEST external').getByText('No app access').waitFor();
+await row('TEST external').getByRole('button',{name:'Edit Personnel'}).click();
+const access=page.getByRole('checkbox',{name:'Enable app access'});assert.equal(await access.isChecked(),false);await access.check();
+const form=page.locator('form');const select=label=>form.getByText(label,{exact:true}).locator('..').locator('select');const input=label=>form.getByText(label,{exact:true}).locator('..').locator('input');
+assert.equal(await select('Role').isDisabled(),true);
+await page.getByRole('button',{name:'Generate username and password'}).click();const username=await input('Username').inputValue(),password=await form.locator('input[autocomplete="new-password"]').inputValue();
+assert.match(username,/^[a-z0-9][a-z0-9._-]{2,63}$/);assert(password.length>=16);await page.getByRole('button',{name:'Update',exact:true}).click();
+await row('TEST external').getByText('Access configured').waitFor();
+await row('TEST external').getByRole('button',{name:'Edit Personnel'}).click();assert.equal(await input('Username').inputValue(),username);assert.equal(await form.locator('input[autocomplete="new-password"]').inputValue(),'');assert.equal(await page.getByRole('button',{name:'Generate username and password'}).count(),0);
+await page.getByRole('button',{name:'Cancel',exact:true}).click();
+await page.getByRole('button',{name:'New Personnel',exact:true}).click();await input('Name').fill('TEST offline supplier');
+await select('Personnel Type').selectOption('s1');assert.equal(await access.isChecked(),false);assert.equal(await input('Username').count(),0);
+await page.getByRole('button',{name:'Save',exact:true}).click();await row('TEST offline supplier').getByText('No app access').waitFor();
+assert.deepEqual(errors,[]);console.log('PASS actual Personnel screen: external activation optional, generated credentials, worker-only role, saved existing person, no reset on reopen, offline supplier registration.');
+}finally{await browser.close()}}finally{await server.close()}

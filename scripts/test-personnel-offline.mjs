@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';import {build} from 'esbuild';import path from 'node:path';import {pathToFileURL} from 'node:url';
+globalThis.localStorage={getItem:()=>null,setItem:()=>{}};
+await build({stdin:{contents:"export {db} from './src/services/dbService';export {tables} from './scripts/fixtures/workflow-supabase';",resolveDir:process.cwd()},outfile:'scratch/personnel-offline-test.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'mock-supabase',setup(b){b.onResolve({filter:/\/supabase$/},()=>({path:path.resolve('scripts/fixtures/workflow-supabase.ts')}))}}]});
+const {db,tables}=await import(pathToFileURL(path.resolve('scratch/personnel-offline-test.mjs')).href);
+db.setCompanyId('test-company');db.setUserId('test-admin');
+const one=await db.addUser({name:'TEST offline 1',role:'operator',status:'active',subcontractorId:'test-supplier'});const two=await db.addUser({name:'TEST offline 2',role:'operator',status:'active',subcontractorId:'test-supplier'});
+assert.notEqual(one.id,two.id);assert.equal(tables.workers.find(x=>x.id===one.id).username,null);assert.equal(tables.workers.find(x=>x.id===two.id).username,null);
+await assert.rejects(db.addUser({name:'TEST duplicate',role:'operator',status:'active',username:'testadmin'}),/ACCESS_USERNAME_EXISTS/);
+await assert.rejects(db.addUser({name:'TEST wrong role',role:'admin',status:'active',subcontractorId:'test-supplier'}),/ACCESS_EXTERNAL_ROLE_NOT_ALLOWED/);
+assert.equal(tables.workers.length,3);console.log('PASS real dbService with isolated transport: two offline external personnel remain separate; no duplicate username reuse and no external admin creation.');

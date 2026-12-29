@@ -209,19 +209,19 @@ class DBService {
   async addUser(worker: any) {
     await this.enforceActionPolicy('write_domain_data');
     const compId = this.requireCompanyId();
+    if(worker.subcontractorId && !['operator','worker'].includes(String(worker.role||'operator').toLowerCase())) throw new Error('ACCESS_EXTERNAL_ROLE_NOT_ALLOWED');
 
-    // 1. Check if worker already exists within THIS company (Option A)
-    const { data: existingWorker } = await supabase
-      .from('workers')
-      .select('id, auth_id, name')
-      .eq('username', worker.username?.trim().toLowerCase() || '')
-      .eq('company_id', compId)
-      .maybeSingle();
+    // Offline personnel has no username. Never reuse an existing worker/account on a new save.
+    const username=typeof worker.username==='string'?worker.username.trim().toLowerCase():'';
+    if (username) {
+      const {data:existingWorker,error:existingError}=await supabase.from('workers').select('id').eq('username',username).eq('company_id',compId).maybeSingle();
+      if(existingError) throw existingError;
+      if(existingWorker) throw new Error('ACCESS_USERNAME_EXISTS');
+    }
+    let workerId:string|undefined;
+    let authId:string|undefined;
 
-    let workerId = existingWorker?.id;
-    let authId = existingWorker?.auth_id;
-
-    if (!existingWorker) {
+    {
       // 1b. Check user limit for this company
       const { data: viewData } = await supabase
         .from('vw_access_control')
@@ -245,7 +245,7 @@ class DBService {
 
       // 2. Create new global profile if not exists
       const sbWorker = {
-        ...this.mapAppWorkerToSupabase(worker),
+        ...this.mapAppWorkerToSupabase({...worker,username:username||null}),
         created_at: new Date().toISOString()
       };
       const { data, error: insErr } = await supabase.from('workers').insert([sbWorker]).select();
@@ -287,6 +287,8 @@ class DBService {
     }
     const mappedUpdates = this.mapAppWorkerToSupabase(updates);
     const worker = await this.getUserById(id);
+    const effectiveSubcontractor=updates.subcontractorId!==undefined?updates.subcontractorId:worker?.subcontractorId;
+    if(effectiveSubcontractor && !['operator','worker'].includes(String(updates.role||worker?.role||'operator').toLowerCase())) throw new Error('ACCESS_EXTERNAL_ROLE_NOT_ALLOWED');
 
     // Sync with Supabase Auth via Admin API for sensitive fields
     const hasPassword = typeof updates.password === 'string' && updates.password.trim() !== '';

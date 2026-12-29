@@ -31,11 +31,13 @@ globalThis.fetch=async (input,init)=>{
  if(u.pathname.endsWith('/workers')){
   if(method!=='GET')return reply([{id:target}]);
   if(u.searchParams.has('username')){
+    if(u.searchParams.get('select')==='id')return reply(mode==='duplicate'?[{id:'conflict'}]:[]);
     if(u.searchParams.get('select')==='id, auth_id, company_id'||u.searchParams.get('select')==='id,auth_id,company_id')return reply(mode==='duplicate'?[{id:target,auth_id:authTarget,company_id:other}]:[]);
     return reply(mode==='unknown'?[]:[{auth_id:authTarget,email:'shared@example.test',username:'antonio.alfa',company_id:company,status:mode==='inactive'?'inactive':'active'}]);
   }
   if(u.searchParams.get('auth_id')===`eq.${actor}`)return reply([{id:actor,role:'admin',company_id:company,status:'active'}]);
-  return reply([{id:target,auth_id:authTarget,email:'shared@example.test',username:'antonio.alfa',company_id:mode==='cross-company'?other:company,name:'Antonio',role:mode==='protected'?'superadmin':'worker',status:'active'}]);
+  const offline=mode==='external-offline'||mode==='external-escalation'||mode==='external-no-username';
+  return reply([{id:target,auth_id:offline?null:authTarget,email:'shared@example.test',username:offline?null:'antonio.alfa',company_id:mode==='cross-company'?other:company,name:'Antonio',role:mode==='protected'?'superadmin':'worker',status:'active',subcontractor_id:offline?'test-sub':null}]);
  }
  if(u.pathname.endsWith('/user_roles'))return reply([]);
  if(u.pathname.endsWith('/user_companies'))return reply(mode==='shared'?[{company_id:company},{company_id:other}]:[{company_id:company}]);
@@ -77,6 +79,14 @@ try{
   assert((await run(admin,update,scenario)).status>=400);
   assert(!calls.some(c=>c.method==='PUT'&&c.path.startsWith('/auth/v1/admin')));
  }
+ const activate={targetUserId:target,updates:{username:'test.external',password:'Test-only-activate-98',role:'operator'}};
+ assert.equal((await run(admin,activate,'external-offline')).status,200);
+ const provision=calls.find(c=>c.method==='POST'&&c.path==='/auth/v1/admin/users');assert(provision);assert.notEqual(provision.body.email,'shared@example.test');
+ const bind=calls.find(c=>c.path.endsWith('/workers')&&c.method==='PATCH'&&c.body?.auth_id===authTarget);assert(bind);assert.equal(bind.body.username,'test.external');
+ assert(calls.some(c=>c.path.endsWith('/user_companies')&&c.method==='POST'&&c.body?.role==='operator'));
+ assert(!calls.some(c=>c.path==='/emails'));
+ assert((await run(admin,{...activate,updates:{...activate.updates,role:'admin'}},'external-escalation')).status>=400);assert(!calls.some(c=>c.path==='/auth/v1/admin/users'&&c.method==='POST'));
+ assert((await run(admin,{targetUserId:target,updates:{password:'Test-only-activate-98'}},'external-no-username')).status>=400);assert(!calls.some(c=>c.path==='/auth/v1/admin/users'&&c.method==='POST'));
  assert.equal((await run(admin,update)).status,200);
  assert.equal(calls.filter(c=>c.method==='PUT'&&c.path.startsWith('/auth/v1/admin')).length,1);
  assert.equal((await run(deletion,{workerId:target},'normal',false)).status,401);
@@ -85,5 +95,5 @@ try{
  assert.equal((await run(deletion,{workerId:target})).status,200);
  const deleted=calls.filter(c=>c.path.startsWith('/auth/')&&c.method==='DELETE');
  assert.deepEqual(deleted.map(c=>c.path),[`/auth/v1/admin/users/${authTarget}`]);
- console.log('PASS: separate identities, no email relinking, username conflicts, cross-company/protected/shared account refusal, targeted recovery, durable rate limit failures, authorized isolated deletion. No real network or email.');
+ console.log('PASS: optional external-worker account activation, no admin escalation, separate identities, no email relinking, username conflicts, cross-company/protected/shared account refusal, targeted recovery, durable rate limit failures, authorized isolated deletion. No real network or email.');
 }finally{globalThis.fetch=savedFetch;console.error=savedError;}
