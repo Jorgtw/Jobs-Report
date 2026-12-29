@@ -2,7 +2,7 @@ import { AmountInput } from '../components/AmountInput';
 import { WorkerCompensationFields } from '../components/WorkerCompensationFields';
 import type { WorkerCompensation } from '../types';
 import React, { useState, useEffect } from 'react';
-import { Plus, Pencil, Trash2, X, MapPin, Phone } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, MapPin, Phone, Printer } from 'lucide-react';
 import { useTranslation } from '../contexts/LanguageContext';
 import { db } from '../services/dbService';
 import { authService } from '../services/authService';
@@ -19,7 +19,7 @@ interface ProjectsViewProps {
 const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
   const { data: projects = [], createProject, updateProject, deleteProject } = useProjects(user?.companyId ?? undefined, user?.id);
   const { data: clients = [] } = useClients(user?.companyId ?? undefined, user?.id);
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const [personnel, setPersonnel] = useState<User[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -76,6 +76,19 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
       assignedWorkerIds: p.assignedWorkerIds || []
     });
     setIsModalOpen(true);
+  };
+
+  const handlePdf = async (project: Project) => {
+    try {
+      const [{ buildProjectPdf }, { saveAndShareFile }] = await Promise.all([
+        import('../services/export/projectPdf'), import('../utils/fileDownloader')
+      ]);
+      const { doc, fileName } = buildProjectPdf(project, clients.find(c => c.id === project.clientId), personnel, user.companyName, lang);
+      await saveAndShareFile(doc.output('blob'), fileName, 'application/pdf');
+    } catch (error) {
+      console.error('Project PDF generation failed', error);
+      alert(t('common.saveError'));
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -167,6 +180,7 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
                 <button onClick={() => handleEdit(p)} className="p-2 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors">
                   {authService.can(user, 'update', 'projects') ? <Pencil size={18} /> : <Plus size={18} />}
                 </button>
+                <button type="button" onClick={() => handlePdf(p)} aria-label={t('projects.pdfPrint')} title={t('projects.pdfPrint')} className="p-2 text-slate-700 bg-slate-50 hover:bg-slate-100 rounded-lg transition-colors"><Printer size={18} /></button>
                 {authService.can(user, 'delete', 'projects') && (
                   <button onClick={() => handleDelete(p.id)} className="p-2 text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"><Trash2 size={18} /></button>
                 )}
@@ -187,7 +201,10 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ user }) => {
                   : t('projects.new')
                 }
               </h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600"><X size={20} /></button>
+              <div className="flex items-center gap-2 shrink-0">
+                {editingProject && <button type="button" onClick={() => handlePdf(editingProject)} title={t('projects.pdfPrint')} aria-label={t('projects.pdfPrint')} className="flex items-center gap-1 p-2 text-slate-700 bg-slate-50 hover:bg-slate-100 rounded-lg"><Printer size={16} /><span className="text-sm font-bold">PDF</span></button>}
+                <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600"><X size={20} /></button>
+              </div>
             </div>
 
             {authService.can(user, 'update', 'projects') ? (

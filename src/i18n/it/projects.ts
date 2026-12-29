@@ -1,5 +1,9 @@
 // src/i18n/it/projects.ts
 export const projects = {
+  pdfPrint: "Stampa PDF",
+  pdfTitle: "Scheda progetto",
+  pdfContacts: "Contatti",
+  pdfPersonnel: "Personale assegnato",
   contactsAndNotes: "Contatti e note",
   personnelAndAccess: "Personale e accesso",
   accessEveryoneNotice: "Se non selezioni personale, tutti i collaboratori possono compilare rapportini per questo progetto.",

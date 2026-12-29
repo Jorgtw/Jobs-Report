@@ -1,4 +1,8 @@
 export const projects = {
+  pdfPrint: "Drukuj PDF",
+  pdfTitle: "Karta projektu",
+  pdfContacts: "Kontakty",
+  pdfPersonnel: "Przypisany personel",
   contactsAndNotes: "Kontakty i notatki",
   personnelAndAccess: "Personel i dostęp",
   accessEveryoneNotice: "Jeśli nie wybierzesz personelu, wszyscy współpracownicy mogą wypełniać raporty dla tego projektu.",

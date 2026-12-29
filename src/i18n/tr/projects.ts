@@ -1,4 +1,8 @@
 export const projects = {
+  pdfPrint: "PDF yazdır",
+  pdfTitle: "Proje formu",
+  pdfContacts: "İletişim bilgileri",
+  pdfPersonnel: "Atanan personel",
   contactsAndNotes: "İletişim bilgileri ve notlar",
   personnelAndAccess: "Personel ve erişim",
   accessEveryoneNotice: "Personel seçmezseniz tüm çalışanlar bu proje için rapor doldurabilir.",
