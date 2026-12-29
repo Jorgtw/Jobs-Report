@@ -167,8 +167,7 @@ const PendingHoursCard: React.FC<{ user: User }> = ({ user }) => {
   useEffect(() => {
     if (!user.companyId) return;
     queryClient.fetchQuery(reportsQueryOptions(user.companyId, user.id)).then(reports => {
-      const filtered = reports.filter(r => (r.invoiceStatus || 'Pending') === 'Pending');
-      const total = filtered.reduce((sum: number, r: any) => {
+      const total = reports.reduce((sum: number, r: any) => {
         let h = 0;
         if (r.userId === user.id) h += (r.totalHours || 0);
         const aw = r.additionalWorkers?.find((w: any) => w.userId === user.id);
@@ -189,8 +188,7 @@ const PendingHoursCard: React.FC<{ user: User }> = ({ user }) => {
           <Clock size={16} />
         </div>
         <div>
-          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t('common.pendingHoursSummary')}</h3>
-          <p className="text-[11px] font-medium text-slate-400 mt-0.5 leading-tight">{t('reports.pendingStatusSubtitle')}</p>
+          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t('reports.totalHoursLabel')}</h3>
         </div>
       </div>
       <div className="text-xl font-black text-amber-600">

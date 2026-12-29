@@ -1,0 +1,17 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+import {HashRouter,Routes,Route} from 'react-router-dom';
+import {LanguageProvider,useTranslation} from '../../src/contexts/LanguageContext';
+import HomeView from '../../src/pages/HomeView';
+import ProjectsView from '../../src/pages/ProjectsView';
+import ClientsView from '../../src/pages/ClientsView';
+import ReportsView from '../../src/pages/ReportsView';
+import OperationalDirectory from '../../src/pages/OperationalDirectory';
+import OperationalSummary from '../../src/pages/OperationalSummary';
+import {authService} from '../../src/services/authService';
+import '../../src/index.css';
+const role=new URLSearchParams(location.search).get('role')||'supervisor';
+const user:any={id:'fixture-'+role,companyId:'fixture-company',name:'TEST '+role,role,status:'active',companyName:'TEST company'};
+const Shell=()=>{const {t}=useTranslation();return <Routes><Route path="/home" element={<HomeView user={user} isSuperAdmin={false}/>}/><Route path="/projects" element={<ProjectsView user={user}/>}/><Route path="/clients" element={authService.can(user,'read','clients')?<ClientsView user={user} t={t}/>:<p>Access denied</p>}/><Route path="/reports" element={<ReportsView user={user}/>}/><Route path="/personnel" element={role==='supervisor'?<OperationalDirectory user={user}/>:<p>Access denied</p>}/><Route path="/subcontractors" element={role==='supervisor'?<OperationalDirectory user={user} suppliers/>:<p>Access denied</p>}/><Route path="/work-summary" element={role==='supervisor'?<OperationalSummary user={user}/>:<p>Access denied</p>}/></Routes>};
+createRoot(document.getElementById('root')!).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><LanguageProvider><HashRouter><Shell/></HashRouter></LanguageProvider></QueryClientProvider>);
