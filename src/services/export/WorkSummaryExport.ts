@@ -1,4 +1,5 @@
 import { WorkSummaryReportBuilder, WorkSession, ReportBuilderConfig } from './ReportBuilder';
+import { buildWorkSummaryPdfDocument, type WorkSummaryPdfConfig } from './WorkSummaryPdfDocument';
 
 export class WorkSummaryExportService {
   /**
@@ -22,14 +23,13 @@ export class WorkSummaryExportService {
    */
   static async exportToPdf(
     data: WorkSession[],
-    config: ReportBuilderConfig,
+    config: WorkSummaryPdfConfig,
     filename: string = 'JobsReport_Sommario_Lavori'
   ): Promise<void> {
-    const builder = new WorkSummaryReportBuilder(data, config);
-    const document = builder.build();
-    
-    const { PdfRenderer } = await import('./renderers/PdfRenderer');
-    const renderer = new PdfRenderer();
+    const document = buildWorkSummaryPdfDocument(data, config);
+    const { WorkSummaryPdfRenderer } = await import('./renderers/WorkSummaryPdfRenderer');
+    const renderer = new WorkSummaryPdfRenderer();
     await renderer.render(document, filename);
   }
 }
+

@@ -18,6 +18,7 @@ import { useUsers } from '../hooks/useUsers';
 import { useSubcontractors } from '../hooks/useSubcontractors';
 import { WorkSummaryExportService } from '../services/export/WorkSummaryExport';
 import { ReportBuilderConfig, WorkSession } from '../services/export/ReportBuilder';
+import { getWorkSummaryPdfLabels, pdfCurrencies } from '../services/export/workSummaryPdfLabels';
 import { filterInputClasses, canUserAccessProject } from '../App';
 
 interface WorkSummaryViewProps {
@@ -28,6 +29,11 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
   const queryClient = useQueryClient();
   const { data: clients = [] } = useClients(user?.companyId ?? undefined, user?.id);
   const { lang, t } = useTranslation();
+  const pdfLabels = getWorkSummaryPdfLabels(lang);
+  const canExportEconomicData = ['admin', 'superadmin'].includes(user.role?.toLowerCase() || '');
+  const [pdfCurrencyByCompany, setPdfCurrencyByCompany] = useState<Record<string, string>>({});
+  const currencyCompany = user.companyId ?? '';
+  const pdfCurrency = pdfCurrencyByCompany[currencyCompany] || '';
   const perVisitLabel: Record<string, string> = { it: 'Per intervento', en: 'Per visit', es: 'Por intervención', da: 'Pr. besøg', pl: 'Za wizytę', tr: 'İş başına' };
   const extraLabels: Record<string, { title: string; pending: string; approved: string; cost: string; price: string; undecided: string }> = {
     it: { title: 'Lavori extra', pending: 'Da verificare', approved: 'Approvato', cost: 'Compenso', price: 'Prezzo cliente', undecided: 'Compenso da stabilire' },
@@ -188,16 +194,28 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
 
   const handleExport = async (format: 'pdf' | 'excel') => {
     try {
+      if (format === 'pdf' && canExportEconomicData && !pdfCurrency) {
+        alert(pdfLabels.chooseCurrency);
+        return false;
+      }
       const activeFilters: Record<string, string> = {};
-      if (filters.dateFrom) activeFilters['Dal'] = new Date(filters.dateFrom).toLocaleDateString(localeMap[lang] || 'it-IT');
-      if (filters.dateTo) activeFilters['Al'] = new Date(filters.dateTo).toLocaleDateString(localeMap[lang] || 'it-IT');
+      if (filters.dateFrom) activeFilters[format === 'pdf' ? pdfLabels.from : 'Dal'] = new Date(filters.dateFrom).toLocaleDateString(localeMap[lang] || 'it-IT');
+      if (filters.dateTo) activeFilters[format === 'pdf' ? pdfLabels.to : 'Al'] = new Date(filters.dateTo).toLocaleDateString(localeMap[lang] || 'it-IT');
       if (filters.clientId) {
         const c = clients.find((c: any) => c.id === filters.clientId);
-        if (c) activeFilters['Cliente'] = c.name;
+        if (c) activeFilters[format === 'pdf' ? pdfLabels.client : 'Cliente'] = c.name;
       }
       if (filters.projectId) {
         const p = projects.find((p: any) => p.id === filters.projectId);
-        if (p) activeFilters['Progetto'] = p.name;
+        if (p) activeFilters[format === 'pdf' ? pdfLabels.project : 'Progetto'] = p.name;
+      }
+      if (format === 'pdf' && filters.userId) {
+        const worker = users.find(u => u.id === filters.userId);
+        if (worker) activeFilters[pdfLabels.worker] = worker.name;
+      }
+      if (format === 'pdf' && filters.subcontractorId) {
+        const subcontractor = subcontractors.find(s => s.id === filters.subcontractorId);
+        if (subcontractor) activeFilters[pdfLabels.subcontract] = subcontractor.name;
       }
       if (adminStatus !== 'Tutti') {
         activeFilters[t('reports.adminStatusLabel') || 'Stato Amministrativo'] = getStatusLabel(adminStatus);
@@ -214,11 +232,11 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
 
       const companyDetails = user.companyId ? await db.getCompanyDetails(user.companyId) : null;
       const config: ReportBuilderConfig = {
-        companyName: companyDetails?.name || user.companyName || 'Azienda',
+        companyName: companyDetails?.name || user.companyName || (format === 'pdf' ? pdfLabels.company : 'Azienda'),
         companyDetails: companyDetails || undefined,
-        generatedBy: user.name || 'Operatore',
+        generatedBy: user.name || (format === 'pdf' ? pdfLabels.worker : 'Operatore'),
         filtersApplied: activeFilters,
-        includeEconomicData: ['superadmin', 'admin', 'supervisor'].includes(user.role?.toLowerCase() || ''),
+        includeEconomicData: format === 'pdf' ? canExportEconomicData : ['superadmin', 'admin', 'supervisor'].includes(user.role?.toLowerCase() || ''),
         projectsPricing,
         lang: lang as any
       };
@@ -226,7 +244,7 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
       const exportData: WorkSession[] = filteredData.map(summaryToWorkSession);
 
       if (format === 'pdf') {
-        await WorkSummaryExportService.exportToPdf(exportData, config);
+        await WorkSummaryExportService.exportToPdf(exportData, { ...config, currency: pdfCurrency || undefined });
       } else {
         const { WorkerCompensationReport } = await import('../services/export/templates/WorkerCompensationReport');
         const { ExtraWorkReport } = await import('../services/export/templates/ExtraWorkReport');
@@ -263,9 +281,11 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
 
         await engine.generateCatalog(reportData, 'JobsReport_Export');
       }
+      return true;
     } catch (e: any) {
       console.error(e);
       alert("Errore durante l'esportazione: " + e.message);
+      return false;
     }
   };
 
@@ -273,9 +293,9 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
     setIsDeleting(true);
     try {
       if (exportType === 'pdf') {
-        await handleExport('pdf');
+        if (!(await handleExport('pdf'))) return;
       } else if (exportType === 'excel') {
-        await handleExport('excel');
+        if (!(await handleExport('excel'))) return;
       }
 
       const idsToDelete = Array.from(new Set(filteredData.map(s => s.id.split('_')[0])));
@@ -291,9 +311,21 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-2">
         <h1 className="text-2xl font-bold text-slate-900">{t('reports.summaryTitle')}</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canExportEconomicData && (
+            <select
+              aria-label={pdfLabels.chooseCurrency}
+              title={pdfLabels.chooseCurrency}
+              value={pdfCurrency}
+              onChange={event => setPdfCurrencyByCompany(previous => ({ ...previous, [currencyCompany]: event.target.value }))}
+              className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-medium text-slate-700"
+            >
+              <option value="">{pdfLabels.currency} (PDF)</option>
+              {pdfCurrencies.map(currency => <option key={currency} value={currency}>{currency}</option>)}
+            </select>
+          )}
           <button
             onClick={() => handleExport('pdf')}
             className="px-4 py-2 bg-indigo-600 text-white text-[10px] font-black rounded-xl shadow-md hover:bg-indigo-700 transition-all uppercase tracking-tight flex items-center gap-1.5"
@@ -616,4 +648,5 @@ const WorkSummaryView: React.FC<WorkSummaryViewProps> = ({ user }) => {
 };
 
 export default WorkSummaryView;
+
 
