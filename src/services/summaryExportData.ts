@@ -3,6 +3,11 @@ import type { WorkSession } from './export/ReportBuilder';
 
 export const summaryToWorkSession = (s: ReportSummary & { materialsCost?: number }): WorkSession => ({
   date: s.date,
+  id: s.id,
+  workerId: s.userId,
+  invoiceStatus: s.invoiceStatus,
+  activityType: s.activityType,
+  isInternal: s.isInternal,
   reportId: s.reportId,
   projectId: s.projectId,
   clientName: s.clientName || '',
@@ -29,4 +34,5 @@ export const summaryToWorkSession = (s: ReportSummary & { materialsCost?: number
   expenses: s.totalExpenses || 0,
   revenue: s.revenue || 0
 });
+
 
