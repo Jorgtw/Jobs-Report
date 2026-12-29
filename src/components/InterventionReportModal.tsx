@@ -3,6 +3,7 @@ import { X, FileText, CheckCircle2, FileDown, PenLine, Users, Package, Camera, T
 import SignatureCanvas from 'react-signature-canvas';
 import { useTranslation } from '../contexts/LanguageContext';
 import { WorkReport, Project, Client, User } from '../types';
+import { customerInterventionLabels } from '../services/export/customerInterventionLabels';
 
 interface InterventionReportModalProps {
   selectedReports: WorkReport[];
@@ -16,6 +17,9 @@ interface InterventionReportModalProps {
     isCompleted: boolean | null;
     satisfaction: 'yes' | 'no' | null;
     photos: string[];
+    photoCaptions: string[];
+    customerRepresentative: string;
+    signedAt?: string;
     signature: string;
     technicianConfirmed: boolean;
   }) => Promise<void>;
@@ -53,6 +57,28 @@ const compressImage = (base64Str: string, maxDim = 1200, quality = 0.75): Promis
   });
 };
 
+// Crop transparent canvas margins without relying on trim-canvas module interop.
+function signatureImage(canvas?: HTMLCanvasElement): string {
+  if (!canvas || canvas.width === 0 || canvas.height === 0) return '';
+  const ctx=canvas.getContext('2d');
+  if (!ctx) return canvas.toDataURL('image/png');
+  const {width:w,height:h}=canvas;
+  const pixels=ctx.getImageData(0,0,w,h).data;
+  let left=w,top=h,right=-1,bottom=-1;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=(y*w+x)*4;
+    if(pixels[i+3]>16 && Math.min(pixels[i],pixels[i+1],pixels[i+2])<245){
+      left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+  }
+  if(right<left || bottom<top) return '';
+  const pad=8; left=Math.max(0,left-pad);top=Math.max(0,top-pad);right=Math.min(w-1,right+pad);bottom=Math.min(h-1,bottom+pad);
+  const target=document.createElement('canvas');target.width=right-left+1;target.height=bottom-top+1;
+  const out=target.getContext('2d');if(!out)return canvas.toDataURL('image/png');
+  out.drawImage(canvas,left,top,target.width,target.height,0,0,target.width,target.height);
+  return target.toDataURL('image/png');
+}
+
 export const InterventionReportModal: React.FC<InterventionReportModalProps> = ({
   selectedReports,
   project,
@@ -61,7 +87,8 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
   onClose,
   onGenerate
 }) => {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+  const customerLabels = customerInterventionLabels(lang);
   const sigCanvas = useRef<SignatureCanvas>(null);
   const sigContainerRef = useRef<HTMLDivElement>(null);
 
@@ -69,7 +96,9 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
   const [notes, setNotes] = useState<string>('');
   const [isCompleted, setIsCompleted] = useState<boolean | null>(null);
   const [satisfaction, setSatisfaction] = useState<'yes' | 'no' | null>(null);
-  const [photos, setPhotos] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<{ data: string; caption: string }[]>([]);
+  const [customerRepresentative, setCustomerRepresentative] = useState('');
+  const [signedAt, setSignedAt] = useState<string>();
   const [hasSigned, setHasSigned] = useState<boolean>(false);
   const [technicianConfirmed, setTechnicianConfirmed] = useState(false);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
@@ -207,6 +236,13 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
     };
   }, []);
 
+  // Any material change after signing requires the customer to sign again.
+  useEffect(() => {
+    sigCanvas.current?.clear();
+    setHasSigned(false);
+    setSignedAt(undefined);
+  }, [description, notes, isCompleted, satisfaction, photos, customerRepresentative, technicianConfirmed, selectedReports]);
+
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
@@ -218,7 +254,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
           const compressed = await compressImage(reader.result as string, 1200, 0.75);
           setPhotos(prev => {
             if (prev.length >= 3) return prev;
-            return [...prev, compressed].slice(0, 3);
+            return [...prev, { data: compressed, caption: '' }].slice(0, 3);
           });
         }
       };
@@ -234,6 +270,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
   const handleClearSignature = () => {
     sigCanvas.current?.clear();
     setHasSigned(false);
+    setSignedAt(undefined);
   };
 
   const handleGenerate = async () => {
@@ -242,15 +279,22 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
       return;
     }
 
+    if (hasSigned && !sigCanvas.current?.isEmpty() && !customerRepresentative.trim()) {
+      alert(customerLabels.representativeRequired);
+      return;
+    }
     setIsGenerating(true);
     try {
-      const signatureBase64 = hasSigned && !sigCanvas.current?.isEmpty() ? (sigCanvas.current?.getCanvas().toDataURL('image/png') || '') : '';
+      const signatureBase64 = hasSigned && !sigCanvas.current?.isEmpty() ? signatureImage(sigCanvas.current?.getCanvas()) : '';
       await onGenerate({
         description,
         notes,
         isCompleted,
         satisfaction,
-        photos,
+        photos: photos.map(photo => photo.data),
+        photoCaptions: photos.map(photo => photo.caption),
+        customerRepresentative: customerRepresentative.trim(),
+        signedAt: signatureBase64 ? signedAt : undefined,
         signature: signatureBase64,
         technicianConfirmed
       });
@@ -375,10 +419,11 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
             <div className="space-y-3">
               {/* Photo Thumbnails */}
               {photos.length > 0 && (
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {photos.map((photo, idx) => (
-                    <div key={idx} className="relative aspect-video bg-slate-100 rounded-2xl overflow-hidden border border-slate-200 group shadow-sm">
-                      <img src={photo} alt={`Foto ${idx + 1}`} className="w-full h-full object-cover" />
+                    <div key={idx} className="space-y-1">
+                    <div className="relative aspect-video bg-slate-100 rounded-2xl overflow-hidden border border-slate-200 group shadow-sm">
+                      <img src={photo.data} alt={`Foto ${idx + 1}`} className="w-full h-full object-cover" />
                       <button
                         type="button"
                         onClick={() => removePhoto(idx)}
@@ -389,6 +434,8 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
                       <span className="absolute bottom-1 left-2 text-[9px] font-black text-white/90 bg-black/50 px-1.5 py-0.5 rounded-full backdrop-blur-xs">
                         #{idx + 1}
                       </span>
+                    </div>
+                    <input type="text" maxLength={120} value={photo.caption} aria-label={customerLabels.photoCaption} placeholder={customerLabels.photoCaption} onChange={e => setPhotos(prev => prev.map((p, i) => i === idx ? {...p, caption:e.target.value} : p))} className="w-full p-2 text-xs border border-slate-200 rounded-lg bg-white" />
                     </div>
                   ))}
                 </div>
@@ -537,7 +584,7 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
                 <div className="grid grid-cols-3 gap-2">
                   {photos.map((p, idx) => (
                     <div key={idx} className="aspect-video rounded-xl overflow-hidden border border-indigo-100 bg-white">
-                      <img src={p} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
+                      <img src={p.data} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
                     </div>
                   ))}
                 </div>
@@ -605,11 +652,15 @@ export const InterventionReportModal: React.FC<InterventionReportModalProps> = (
                 {t('reports.complianceSignatureClear')}
               </button>
             </div>
+            <label className="block text-xs font-semibold text-slate-600 mb-2">{customerLabels.representative}
+              <input type="text" maxLength={100} value={customerRepresentative} onChange={e=>setCustomerRepresentative(e.target.value)} placeholder={customerLabels.representative} className="mt-1 w-full p-3 border border-slate-200 rounded-xl bg-white text-sm" />
+            </label>
+            <p className="text-xs text-slate-500 mb-3">{customerLabels.signatureCovers}</p>
             <div ref={sigContainerRef} className="border-2 border-slate-200 rounded-2xl bg-slate-50 overflow-hidden shadow-inner">
               <SignatureCanvas
                 ref={sigCanvas}
                 penColor="#1e3a8a"
-                onEnd={() => setHasSigned(true)}
+                onEnd={() => { setHasSigned(true); const d=new Date(); setSignedAt(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')); }}
                 canvasProps={{
                   className: "w-full cursor-crosshair",
                   style: { width: '100%', height: '180px', display: 'block' }
