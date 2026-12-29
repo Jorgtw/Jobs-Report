@@ -87,7 +87,8 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
   const { data: clients = [] } = useClients(user?.companyId ?? undefined, user?.id);
   const { data: allPersonnel = [] } = useUsers(user?.companyId ?? undefined, user?.id);
   const personnel = useMemo(() => allPersonnel.filter(usr => usr.status === 'active'), [allPersonnel]);
-  const canManageExtraPrices = ['admin', 'supervisor', 'superadmin'].includes((user.role || '').toLowerCase());
+  const canManageExtraPrices = authService.canAccessAdmin(user);
+  const isSupervisor = user.role?.toLowerCase() === 'supervisor';
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [customActivity, setCustomActivity] = useState('');
@@ -217,7 +218,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
 
 
   const canEditReport = (_r: WorkReport) => {
-    return authService.can(user, 'update', 'reports');
+    return authService.can(user, 'update', 'reports') && (!isSupervisor || _r?.operationalCanEdit !== false);
   };
   const [showFilters, setShowFilters] = useState(false);
 
@@ -333,9 +334,10 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingId && !authService.can(user, 'update', 'reports')) return;
+    if (editingId && !canEditReport(reports.find(r => r.id === editingId)!)) return;
     const payload = { ...formData, teamTotalHours: globalTotalHours,
-      extraWork: formData.extraWork,
+      extraWork: isSupervisor && editingId ? undefined : formData.extraWork,
+      expenses: isSupervisor && editingId ? undefined : formData.expenses,
       completedQuantity: getWorkerCompensation(selectedProject, formData.userId).method === 'PER_UNIT' ? formData.completedQuantity : undefined,
       additionalWorkers: formData.additionalWorkers.map(w => ({
         ...w,
@@ -923,13 +925,13 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                 <FullWidthField label={t('reports.headerDate')}><input type="date" required value={formData.date} onChange={e => setFormData({ ...formData, date: e.target.value })} className={inputClasses} /></FullWidthField>
                 <div className="md:col-span-2"><FullWidthField label={t('reports.description')}><textarea required rows={2} value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} className={inputClasses} /></FullWidthField></div>
                 <div className="md:col-span-2"><FullWidthField label={t('reports.headerExtraNotes')}><textarea rows={2} value={formData.notes} onChange={e => setFormData({ ...formData, notes: e.target.value })} className={inputClasses} /></FullWidthField></div>
-                {(formData.activityType === 'work' || formData.extraWork.length > 0) && <div className="md:col-span-2"><ExtraWorkEditor value={formData.extraWork} onChange={extraWork => setFormData(current => ({ ...current, extraWork }))} lang={lang} canPrice={canManageExtraPrices} workers={canManageExtraPrices ? allPersonnel.filter(person => !selectedProject?.assignedWorkerIds?.length || selectedProject.assignedWorkerIds.includes(person.id) || formData.extraWork.some(extra => extra.workers.some(worker => worker.workerId === person.id))).map(person => ({ id: person.id, name: person.name })) : [{ id: user.id, name: user.name }]} /></div>}
+                {(formData.activityType === 'work' || formData.extraWork.length > 0) && <div className="md:col-span-2"><ExtraWorkEditor value={formData.extraWork} onChange={extraWork => setFormData(current => ({ ...current, extraWork }))} lang={lang} canPrice={canManageExtraPrices} disabled={isSupervisor && !!editingId} workers={(canManageExtraPrices || isSupervisor) ? allPersonnel.filter(person => !selectedProject?.assignedWorkerIds?.length || selectedProject.assignedWorkerIds.includes(person.id) || formData.extraWork.some(extra => extra.workers.some(worker => worker.workerId === person.id))).map(person => ({ id: person.id, name: person.name })) : [{ id: user.id, name: user.name }]} /></div>}
                 {user.role === 'admin' && (
                   <div className="hidden">
                   </div>
                 )}
                 <div className="md:col-span-2 space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-100">
-                  {user.role !== 'operator' && (
+                  {!authService.isOperator(user) && (
                     <div className="flex justify-between items-center border-b border-slate-200 pb-3 mb-4">
                       <h3 className="text-sm font-bold text-slate-800 uppercase flex items-center gap-2"><Users size={16} className="text-blue-500" /> {t('reports.teamLabel')}</h3>
                       <button type="button" onClick={addWorker} className="text-xs font-bold text-blue-600 bg-white border border-blue-200 shadow-sm px-3 py-1.5 rounded-lg hover:bg-blue-50 transition-colors flex items-center gap-1"><Plus size={14} /> {t('reports.addWorker')}</button>
@@ -974,7 +976,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                   <div className="flex items-center gap-3"><div className="bg-white p-2 rounded-xl shadow-sm"><Clock className="w-5 h-5 text-blue-600" /></div><div><p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{t('reports.teamTotalLabel')}</p><p className="text-xs text-slate-500">{t('reports.teamTotalSubLabel')}</p></div></div>
                   <div className="text-right"><span className="text-3xl font-black text-slate-800">{globalTotalHours.toFixed(2)}</span><span className="text-lg font-bold text-slate-800 ml-1">h</span></div>
                 </div>
-                <div className="md:col-span-2 space-y-3 bg-amber-50 p-4 rounded-2xl border border-amber-100">
+                <fieldset disabled={isSupervisor && !!editingId} className="md:col-span-2 space-y-3 bg-amber-50 p-4 rounded-2xl border border-amber-100">
                   <div className="flex justify-between items-center border-b border-amber-200 pb-3 mb-4">
                     <h3 className="text-sm font-bold text-amber-800 uppercase flex items-center gap-2"><FileText size={16} className="text-amber-500" /> {t('reports.extraExpensesLabel')}</h3>
                     <div className="flex items-center gap-3">{formData.expenses.length > 0 && <span className="text-sm font-black text-amber-700">{t('common.totalShort')} {formData.expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0).toLocaleString(localeMap[lang], { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}<button type="button" onClick={() => setFormData({ ...formData, expenses: [...formData.expenses, { type: 'CANTIERE', amount: 0, description: '', notes: '', km: '' } as any] })} className="text-xs font-bold text-amber-700 bg-white border border-amber-200 shadow-sm px-3 py-1.5 rounded-lg hover:bg-amber-50 transition-colors flex items-center gap-1"><Plus size={14} /> {t('reports.addExpense')}</button></div>
@@ -992,10 +994,10 @@ const ReportsView: React.FC<ReportsViewProps> = ({ user }) => {
                       <button type="button" onClick={() => { const updated = [...formData.expenses]; updated.splice(idx, 1); setFormData({ ...formData, expenses: updated }); }} className="absolute right-2 top-2 p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={16} /></button>
                     </div>
                   ))}
-                </div>
+                </fieldset>
               </div>
               <div className="flex justify-between items-center pt-6 border-t mt-8">
-                <div>{editingId && canEditReport(reports.find(r => r.id === editingId)!) && <button type="button" onClick={() => handleDelete(editingId)} className="px-6 py-2.5 font-bold text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 rounded-xl transition-colors flex items-center gap-2"><Trash2 size={16} /> {t('common.delete')}</button>}</div>
+                <div>{editingId && authService.can(user, 'delete', 'reports') && <button type="button" onClick={() => handleDelete(editingId)} className="px-6 py-2.5 font-bold text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 rounded-xl transition-colors flex items-center gap-2"><Trash2 size={16} /> {t('common.delete')}</button>}</div>
                 <div className="flex gap-3"><button type="button" onClick={() => setIsModalOpen(false)} className="px-6 py-2.5 font-bold text-slate-500 hover:text-slate-700 transition-colors">{t('common.cancel')}</button><button type="submit" className="px-10 py-2.5 bg-blue-600 text-white rounded-xl font-bold shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all">{editingId ? t('common.update') : t('common.save')}</button></div>
               </div>
               </fieldset>

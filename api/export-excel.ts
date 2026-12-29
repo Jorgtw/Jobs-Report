@@ -365,6 +365,8 @@ export default async function handler(req: any, res: any) {
     }
 
     const userRole = membership.role?.toLowerCase() || 'worker';
+    // Administrative export; personal operational exports use the restricted report flow.
+    if (!['admin'].includes(userRole)) return res.status(403).json({error:'Administrative export denied'});
 
     // --- 3) TROVARE WORKERS.ID TRAMITE AUTH_ID (per Supervisor e Worker) ---
     let currentWorkerId: string | null = null;

@@ -48,8 +48,8 @@ class DBService {
     this.isSuperAdminRole = isSA;
   }
 
-  private async isOperationalWorker(): Promise<boolean> {
-    if (this.isSuperAdminRole) return false;
+  private async companyRole(): Promise<string> {
+    if (this.isSuperAdminRole) return 'superadmin';
     const companyId = this.requireCompanyId();
     const { data: { session }, error: sessionError } = await supabase.auth.getSession();
     if (sessionError || !session) throw new Error('Authentication required');
@@ -57,7 +57,17 @@ class DBService {
       .eq('company_id', companyId).eq('auth_id', session.user.id).maybeSingle();
     if (error) throw error;
     if (!data?.role) throw new Error('Company membership unavailable');
-    return ['operator', 'worker'].includes(String(data.role).toLowerCase());
+    return String(data.role).toLowerCase();
+  }
+
+  private async canReadFinance(): Promise<boolean> {
+    return ['admin','superadmin'].includes(await this.companyRole());
+  }
+
+  private async readOperational(section:string, dateFrom?:string, dateTo?:string):Promise<any[]> {
+    const {data,error}=await supabase.rpc('jr2_ops_read',{p_company_id:this.requireCompanyId(),p_section:section,p_date_from:dateFrom||null,p_date_to:dateTo||null});
+    if(error) throw error;
+    return Array.isArray(data)?data:[];
   }
 
   public requireCompanyId(): string {
@@ -173,6 +183,7 @@ class DBService {
     const isSA = this.isSuperAdminRole;
     const compId = this.currentCompanyId;
 
+    if (compId && !(await this.canReadFinance())) return (await this.readOperational('subcontractors')).map(x=>this.mapSupabaseSubcontractor(x));
     let query = supabase.from('subcontractors').select('*');
 
     // SSOT: If a company is selected, filter by it.
@@ -268,6 +279,12 @@ class DBService {
 
   async updateUser(id: string, updates: any) {
     await this.enforceActionPolicy('write_domain_data');
+    if (!(await this.canReadFinance())) {
+      if (Object.keys(updates).some(k=>!['name','email','phone','address'].includes(k))) throw new Error('Profile access denied');
+      const {error}=await supabase.rpc('jr2_ops_update_self',{p_worker_id:id,p_name:updates.name||'',p_email:updates.email||'',p_phone:updates.phone||'',p_address:updates.address||''});
+      if(error) throw error;
+      return;
+    }
     const mappedUpdates = this.mapAppWorkerToSupabase(updates);
     const worker = await this.getUserById(id);
 
@@ -359,11 +376,7 @@ class DBService {
     // Opzione A (Siloed): La tabella `workers` è la fonte di verità operativa.
     // Ogni record appartiene a una sola azienda via `company_id`.
     if (compId) {
-      if (await this.isOperationalWorker()) {
-        const { data, error } = await supabase.rpc('jr2_worker_directory', { p_company_id: compId });
-        if (error) throw error;
-        return (data || []).map((worker: any) => this.mapSupabaseWorker(worker));
-      }
+      if (!(await this.canReadFinance())) return (await this.readOperational('directory')).map(worker=>this.mapSupabaseWorker(worker));
       const { data, error } = await supabase
         .from('workers')
         .select('*')
@@ -384,19 +397,18 @@ class DBService {
 
   async getUserById(id: string) {
     const { data, error } = await supabase.from('workers').select('*').eq('id', id).single();
+    if (data) return this.mapSupabaseWorker(data);
+    const own=await supabase.rpc('jr2_ops_self_profiles');
+    const profile=Array.isArray(own.data)?own.data.find((x:any)=>x.id===id):null;
     if (error && error.code !== 'PGRST116') console.error('Error fetching user:', error);
-    return data ? this.mapSupabaseWorker(data) : null;
+    return profile?this.mapSupabaseWorker(profile):null;
   }
 
   async getUserByAuthId(authId: string) {
     // In Option A, we fetch the worker record that matches BOTH auth_id and the active company.
     // However, during initial login, we might not know the company yet, so we get the first one
     // and then resolve the context.
-    const { data, error } = await supabase
-      .from('workers')
-      .select('*')
-      .eq('auth_id', authId)
-      .order('created_at', { ascending: false });
+    const { data, error } = await supabase.rpc('jr2_ops_self_profiles');
 
     if (error) {
       console.error('Error fetching user by auth_id:', error);
@@ -439,7 +451,7 @@ class DBService {
     const activeCompId = (availableCompanies.length > 0 ? availableCompanies[0].id : null) || initialWorker.company_id;
 
     // Now resolve the specific worker profile for this company (if multiple exist)
-    const activeWorkerData = data.find(w => w.company_id === activeCompId) || initialWorker;
+    const activeWorkerData = data.find((w: {company_id: string}) => w.company_id === activeCompId) || initialWorker;
     const user = this.mapSupabaseWorker(activeWorkerData);
     user.availableCompanies = availableCompanies;
 
@@ -1266,14 +1278,10 @@ class DBService {
     let workerErr = null;
 
     for (let i = 0; i < 3; i++) {
-      const res = await supabase
-        .from('workers')
-        .select('*')
-        .eq('auth_id', authData.user.id)
-        .maybeSingle();
-
-      if (res.data) {
-        workerData = res.data;
+      const res = await supabase.rpc('jr2_ops_self_profiles');
+      const own = Array.isArray(res.data) ? res.data.find((x:any)=>x.auth_id===authData.user!.id) : null;
+      if (own) {
+        workerData = own;
         console.log("[DBService] Worker profile found at attempt", i+1);
         break;
       }
@@ -1472,11 +1480,7 @@ class DBService {
       return [];
     }
 
-    if (await this.isOperationalWorker()) {
-      const { data, error } = await supabase.rpc('jr2_worker_clients', { p_company_id: compId });
-      if (error) throw error;
-      return (data || []).map((c: any) => this.mapSupabaseClient(c));
-    }
+    if (!(await this.canReadFinance())) return (await this.readOperational('clients')).map(c=>this.mapSupabaseClient(c));
     const { data, error } = await supabase
       .from('clients')
       .select('*')
@@ -1584,11 +1588,7 @@ class DBService {
     await this.checkAuthSession();
     const compId = this.requireCompanyId();
 
-    if (await this.isOperationalWorker()) {
-      const { data, error } = await supabase.rpc('jr2_worker_projects', { p_company_id: compId });
-      if (error) throw error;
-      return (data || []).map((p: any) => this.mapSupabaseProject(p));
-    }
+    if (!(await this.canReadFinance())) return (await this.readOperational('projects')).map(p=>this.mapSupabaseProject(p));
     const { data, error } = await supabase
       .from('projects')
       .select('*, worker_compensations:project_worker_compensations(*)')
@@ -1902,12 +1902,7 @@ class DBService {
     if (data.targetId) idsToFetch.add(data.targetId);
     if (data.targetIds) data.targetIds.forEach(id => idsToFetch.add(id));
 
-    const { data: neededWorkers } = await supabase
-      .from('workers')
-      .select('id, name')
-      .in('id', Array.from(idsToFetch));
-
-    const allWorkers = neededWorkers || [];
+    const allWorkers = (await this.getUsers()).filter(w=>idsToFetch.has(w.id));
     const sender = allWorkers.find((w: any) => w.id === userId);
     const senderName = sender?.name || 'Utente';
 
@@ -2113,6 +2108,7 @@ class DBService {
 
     return {
       id: r.id,
+      operationalCanEdit: r.operational_can_edit === undefined ? undefined : !!r.operational_can_edit,
       projectId: r.project_id,
       userId: r.created_by,
       date: r.date,
@@ -2184,13 +2180,7 @@ class DBService {
     await this.checkAuthSession();
     const compId = this.requireCompanyId();
 
-    if (await this.isOperationalWorker()) {
-      const { data, error } = await supabase.rpc('jr2_worker_reports', {
-        p_company_id: compId, p_date_from: dateFrom || null, p_date_to: dateTo || null
-      });
-      if (error) throw error;
-      return (data || []).map((r: any) => this.mapSupabaseReport(r));
-    }
+    if (!(await this.canReadFinance())) return (await this.readOperational('reports',dateFrom,dateTo)).map(r=>this.mapSupabaseReport(r));
     let query = supabase
       .from('reports')
       .select(`*, additionalWorkers:rapportini_workers(*), expenses:rapportini_expenses(*), extraWork:jr2_report_extras(*, workers:jr2_report_extra_workers(*, pay:jr2_report_extra_worker_pay(*)), financials:jr2_report_extra_financials(*))`)
@@ -2305,10 +2295,12 @@ class DBService {
 
     const args = { p_report_id: id, p_company_id: this.requireCompanyId(), p_report: newReport,
       p_expenses: expensesToSave, p_workers: workersToSave };
-    const worker = await this.isOperationalWorker();
+    const role = await this.companyRole();
+    const worker = ['operator','worker'].includes(role);
     if (worker && id) throw new Error('Workers cannot edit submitted reports');
     const { data, error } = worker
       ? await supabase.rpc('jr2_worker_save_report', { p_company_id: args.p_company_id, p_report: newReport, p_expenses: expensesToSave || [], p_extras: extraWork || [] })
+      : role==='supervisor' ? await supabase.rpc('jr2_supervisor_save_report',{...args,p_extras:extraWork??null})
       : extraWork === undefined
         ? await supabase.rpc('save_report_atomic', args)
         : await supabase.rpc('jr2_save_report_with_extras', { ...args, p_extras: extraWork });
@@ -2468,7 +2460,7 @@ class DBService {
 
     async getSummary(dateFrom?: string, dateTo?: string, sources?: { reports: any[]; projects: any[]; clients: any[]; workers: any[] }): Promise<ReportSummary[]> {
       await this.checkAuthSession();
-      const workerRole = await this.isOperationalWorker();
+      const workerRole = !(await this.canReadFinance());
 
       const [reports, projects, clients, workers] = sources ? [sources.reports, sources.projects, sources.clients, sources.workers] : await Promise.all([
         this.getReports(),

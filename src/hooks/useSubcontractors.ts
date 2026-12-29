@@ -5,7 +5,7 @@ export const useSubcontractors = (companyId?: string, userId?: string) => {
   const queryClient = useQueryClient();
 
   const query = useQuery<any[], Error>({
-    queryKey: ['subcontractors', companyId],
+    queryKey: ['subcontractors', companyId, userId],
     queryFn: async () => {
       const subs = await db.getSubcontractors();
       return subs || [];

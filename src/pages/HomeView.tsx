@@ -55,6 +55,15 @@ const CompactDashboard: React.FC<{ user: User }> = ({ user }) => {
       
       setLoading(true);
       try {
+        if (!authService.canAccessAdmin(user)) {
+          const [rs, ps] = await Promise.all([
+            queryClient.fetchQuery(reportsQueryOptions(compId,user.id)),
+            queryClient.fetchQuery({queryKey:['projects',compId,user.id],queryFn:()=>db.getProjects(),staleTime:30_000})
+          ]);
+          const pending=rs.filter(r=>r.operationalCanEdit===true);
+          setStats(s=>({...s,activeProjects:ps.filter(p=>['attivo','active'].includes(p.status?.toLowerCase())).length,pendingReports:pending.length,pendingHours:pending.reduce((sum,r)=>sum+(r.totalHours||0)+(r.additionalWorkers||[]).reduce((a,w)=>a+(w.totalHours||0),0),0)}));
+          return;
+        }
         const [summary, allProjects] = await Promise.all([
           queryClient.fetchQuery(summaryQueryOptions(queryClient, compId, user.id)),
           queryClient.fetchQuery({ queryKey: ['projects', compId, user.id], queryFn: () => db.getProjects(), staleTime: 30_000 })
@@ -102,7 +111,7 @@ const CompactDashboard: React.FC<{ user: User }> = ({ user }) => {
       }
     };
     loadStats();
-  }, [db.getCompanyIdSafe()]);
+  }, [db.getCompanyIdSafe(), user.id, user.role]);
 
   const SmallStat = ({ label, value, to, valueColor = "text-slate-900", isLoading, icon: Icon }: { label: string, value: string | number, to: string, valueColor?: string, isLoading?: boolean, icon: React.ElementType }) => (
     <Link to={to} className="flex flex-col justify-between p-2.5 sm:p-3 bg-white border border-slate-200 rounded-xl sm:rounded-2xl hover:border-blue-400 shadow-sm hover:shadow-md transition-all group active:scale-[0.98]">
@@ -133,7 +142,7 @@ const CompactDashboard: React.FC<{ user: User }> = ({ user }) => {
         <SmallStat label={t('dashboard.homePendingReports')} value={stats.pendingReports} to="/reports" icon={FileText} isLoading={loading} />
         <SmallStat label={t('dashboard.homePendingHours')} value={stats.pendingHours.toLocaleString(localeMap[lang], { maximumFractionDigits: 1 })} to="/reports" icon={Clock} isLoading={loading} />
       </div>
-      <details className="mt-2">
+      {authService.canAccessAdmin(user) && <details className="mt-2">
         <summary className="cursor-pointer text-xs font-semibold text-blue-700">{t('dashboard.homeShowFinancial')}</summary>
         <p className="mt-2 text-xs text-slate-600">{t('dashboard.homeAllPeriods')}</p>
         <div className="mt-2 grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-2.5">
@@ -143,8 +152,8 @@ const CompactDashboard: React.FC<{ user: User }> = ({ user }) => {
         <SmallStat label={t('reports.workValue')} value={formatNum(stats.totalWorkValue)} to="/work-summary" valueColor="text-blue-600" icon={Briefcase} isLoading={loading} />
         <SmallStat label={t('dashboard.margin')} value={formatNum(stats.pendingMargin)} to="/work-summary" valueColor={stats.pendingMargin >= 0 ? "text-emerald-600" : "text-rose-600"} icon={TrendingUp} isLoading={loading} />
         </div>
-      </details>
-      {stats.hasUndecidedExtraPay && <p className="mt-2 text-xs text-amber-800">{extraCostUndecidedLabel(lang)}</p>}
+      </details>}
+      {authService.canAccessAdmin(user) && stats.hasUndecidedExtraPay && <p className="mt-2 text-xs text-amber-800">{extraCostUndecidedLabel(lang)}</p>}
     </div>
   );
 };
@@ -215,9 +224,9 @@ const HomeView: React.FC<HomeViewProps> = ({ user, isSuperAdmin }) => {
         show: !isSA && authService.can(user, 'read', 'communications'), 
         color: 'bg-blue-600'
       },
-      { name: t('common.subcontractors'), path: '/subcontractors', icon: Building2, show: !isSA && authService.canAccessAdmin(user), color: 'bg-cyan-500' },
+      { name: t('common.subcontractors'), path: '/subcontractors', icon: Building2, show: !isSA && authService.can(user, 'read', 'subcontractors'), color: 'bg-cyan-500' },
       { name: t('common.reports'), path: '/reports', icon: FileText, show: !isSA && authService.can(user, 'read', 'reports'), color: 'bg-blue-500' },
-      { name: t('common.workSummary'), path: '/work-summary', icon: ClipboardList, show: !isSA && authService.can(user, 'approve', 'reports'), color: 'bg-indigo-500' },
+      { name: t('common.workSummary'), path: '/work-summary', icon: ClipboardList, show: !isSA && !authService.isOperator(user), color: 'bg-indigo-500' },
       { name: t('auth.profile'), path: '/profile', icon: UserIcon, show: !!user && !isOperator, color: 'bg-slate-600' },
       { name: t('common.help'), path: '/help', icon: HelpCircle, show: !isSA && !!user && !isOperator, color: 'bg-blue-600' }
     ];
@@ -301,7 +310,7 @@ const HomeView: React.FC<HomeViewProps> = ({ user, isSuperAdmin }) => {
         </div>
       )}
 
-      {isSuperAdmin ? <SuperAdminDashboard /> : (authService.can(user, 'approve', 'reports') ? <CompactDashboard user={user} /> : (
+      {isSuperAdmin ? <SuperAdminDashboard /> : (!authService.isOperator(user) ? <CompactDashboard user={user} /> : (
         <div className="space-y-3">
           <PendingHoursCard user={user} />
         </div>

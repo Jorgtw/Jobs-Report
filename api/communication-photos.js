@@ -47,8 +47,8 @@ export default async function handler(req, res) {
       .select('id, company_id, sender_id').eq('id', message).eq('company_id', company).maybeSingle();
     if (commError || !comm) return res.status(404).json({ error: 'Message not available' });
     if (action === 'upload') {
-      const { data: worker, error: workerError } = await supabase.from('workers').select('id')
-        .eq('auth_id', user.id).eq('company_id', company).maybeSingle();
+      const { data: profiles, error: workerError } = await supabase.rpc('jr2_ops_self_profiles');
+      const worker=Array.isArray(profiles)?profiles.find(w=>w.auth_id===user.id&&w.company_id===company):null;
       if (workerError || !worker || worker.id !== comm.sender_id) return res.status(403).json({ error: 'Upload not authorized' });
     }
     const s3 = new S3Client({ region: 'auto', endpoint: `https://${account}.r2.cloudflarestorage.com`, credentials: { accessKeyId, secretAccessKey } });

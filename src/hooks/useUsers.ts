@@ -4,7 +4,7 @@ import { User } from '../types';
 
 export const useUsers = (companyId?: string, userId?: string) => {
   return useQuery<User[], Error>({
-    queryKey: ['users', companyId],
+    queryKey: ['users', companyId, userId],
     queryFn: async () => {
       const users = await db.getUsers();
       return users || [];

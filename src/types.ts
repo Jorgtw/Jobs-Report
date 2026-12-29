@@ -152,6 +152,7 @@ export interface AdditionalWorker {
 
 export interface WorkReport {
   id: string;
+  operationalCanEdit?: boolean;
   userId: string;
   projectId: string;
   date: string;

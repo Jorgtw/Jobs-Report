@@ -17,8 +17,8 @@ export const summaryQueryOptions = (client: QueryClient, companyId?: string, use
       const [reports, projects, clients, workers] = await Promise.all([
         client.fetchQuery(reportsQueryOptions(companyId, userId)),
         client.fetchQuery({ queryKey: ['projects', companyId, userId], queryFn: () => db.getProjects(), staleTime: 30_000 }),
-        client.fetchQuery({ queryKey: ['clients', companyId], queryFn: () => db.getClients(), staleTime: 30_000 }),
-        client.fetchQuery({ queryKey: ['users', companyId], queryFn: () => db.getUsers(), staleTime: 30_000 }),
+        client.fetchQuery({ queryKey: ['clients', companyId, userId], queryFn: () => db.getClients(), staleTime: 30_000 }),
+        client.fetchQuery({ queryKey: ['users', companyId, userId], queryFn: () => db.getUsers(), staleTime: 30_000 }),
       ]);
       return db.getSummary(undefined, undefined, { reports, projects, clients, workers });
     },

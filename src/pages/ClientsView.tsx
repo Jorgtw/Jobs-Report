@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Pencil, Trash2, X } from 'lucide-react';
 import { useClients } from '../hooks/useClients';
+import { authService } from '../services/authService';
 import { User, Client } from '../types';
 import { inputClasses, modalClasses, FullWidthField } from '../App';
 
@@ -16,6 +17,7 @@ const ClientsView: React.FC<ClientsViewProps> = ({ t, user }) => {
     updateClient,
     deleteClient
   } = useClients(user?.companyId ?? undefined, user?.id);
+  const canEdit = authService.can(user, 'update', 'clients');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const isSaving = createClient.isPending || updateClient.isPending;
@@ -56,7 +58,7 @@ const ClientsView: React.FC<ClientsViewProps> = ({ t, user }) => {
 
   const handleLocalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSaving) return;
+    if (isSaving || !canEdit) return;
     setSaveError(null);
     try {
       if (editingId) {
@@ -91,9 +93,9 @@ const ClientsView: React.FC<ClientsViewProps> = ({ t, user }) => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold text-slate-900">{t('projects.clientsTitle')}</h1>
-        <button onClick={resetForm} className="px-4 py-2 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:bg-blue-700 transition-all">
+        {canEdit && <button onClick={resetForm} className="px-4 py-2 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:bg-blue-700 transition-all">
           <Plus size={16} className="mr-2 inline" /> {t('projects.clientNew')}
-        </button>
+        </button>}
       </div>
       <div className="grid grid-cols-1 gap-2">
         {clients.map(c => (
@@ -103,16 +105,17 @@ const ClientsView: React.FC<ClientsViewProps> = ({ t, user }) => {
               <p className="text-xs text-slate-500 font-medium mt-1 truncate">
                 {c.mainContactName ? `${c.mainContactName} ${c.mainContactPhone ? ` • ${c.mainContactPhone}` : ''}` : '---'}
               </p>
+              {!canEdit && c.email && <a className="text-xs text-blue-700" href={'mailto:'+c.email}>{c.email}</a>}
             </div>
-            <div className="flex gap-2 shrink-0 ml-4 items-center">
+            {canEdit && <div className="flex gap-2 shrink-0 ml-4 items-center">
               <button onClick={() => handleEdit(c)} className="p-2 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"><Pencil size={18} /></button>
               <button onClick={() => handleLocalDelete(c.id)} className="p-2 text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"><Trash2 size={18} /></button>
-            </div>
+            </div>}
           </div>
         ))}
       </div>
 
-      {isModalOpen && (
+      {isModalOpen && canEdit && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center sm:p-4">
           <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setIsModalOpen(false)}></div>
           <div className={modalClasses}>

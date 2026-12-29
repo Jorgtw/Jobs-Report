@@ -6,7 +6,7 @@ export const useClients = (companyId?: string, userId?: string) => {
   const queryClient = useQueryClient();
 
   const query = useQuery<Client[], Error>({
-    queryKey: ['clients', companyId],
+    queryKey: ['clients', companyId, userId],
     queryFn: async () => {
       const clients = await db.getClients();
       return clients || [];

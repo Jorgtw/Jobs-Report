@@ -48,6 +48,8 @@ const CommunicationsHub = React.lazy(() => import('./components/CommunicationsHu
 
 // --- Local Shared Components ---
 import { UpgradeModal } from './components/UpgradeModal';
+import OperationalDirectory from './pages/OperationalDirectory';
+import OperationalSummary from './pages/OperationalSummary';
 import OnboardingGuide from './components/OnboardingGuide';
 import { RegistrationWelcome } from './components/RegistrationWelcome';
 import AIChatAssistant from './components/AIChatAssistant';
@@ -88,7 +90,7 @@ const getNavLinks = (t: any, user: User | null) => {
     },
     { name: t('common.subcontractors'), path: '/subcontractors', icon: Building2, show: !isSA && authService.can(user, 'read', 'subcontractors'), color: 'bg-cyan-500' },
     { name: t('common.reports'), path: '/reports', icon: FileText, show: !isSA && authService.can(user, 'read', 'reports'), color: 'bg-blue-500' },
-    { name: t('common.workSummary'), path: '/work-summary', icon: ClipboardList, show: !isSA && authService.can(user, 'approve', 'reports'), color: 'bg-indigo-500' },
+    { name: t('common.workSummary'), path: '/work-summary', icon: ClipboardList, show: !isSA && !authService.isOperator(user), color: 'bg-indigo-500' },
     { name: t('auth.profile'), path: '/profile', icon: UserIcon, show: !!user && !isOperator, color: 'bg-slate-600' },
     { name: t('common.help'), path: '/help', icon: HelpCircle, show: !isSA && !!user && !isOperator, color: 'bg-blue-600' }
   ];
@@ -644,12 +646,12 @@ const App: React.FC = () => {
                     <Routes>
                       <Route path="/home" element={<HomeView user={user} isSuperAdmin={isSuperAdmin} />} />
                       <Route path="/reports" element={<ReportsView user={user} />} />
-                      <Route path="/work-summary" element={authService.can(user, 'approve', 'reports') ? <WorkSummaryView user={user} /> : <Navigate to="/" />} />
+                      <Route path="/work-summary" element={authService.can(user, 'approve', 'reports') ? <WorkSummaryView user={user} /> : user.role==='supervisor' ? <OperationalSummary user={user}/> : <Navigate to="/" />} />
                       <Route path="/clients" element={authService.can(user, 'read', 'clients') ? <ClientsView t={t} user={user} /> : <Navigate to="/" />} />
                       <Route path="/projects" element={<ProjectsView user={user} />} />
                       <Route path="/communications" element={<CommunicationsHub currentUser={user} />} />
-                      <Route path="/subcontractors" element={authService.canAccessAdmin(user) ? <SubcontractorsView /> : <Navigate to="/" />} />
-                      <Route path="/personnel" element={authService.canAccessAdmin(user) ? <PersonnelView user={user} onImpersonate={handleImpersonate} /> : <Navigate to="/" />} />
+                      <Route path="/subcontractors" element={authService.canAccessAdmin(user) ? <SubcontractorsView /> : user.role==='supervisor' ? <OperationalDirectory user={user} suppliers/> : <Navigate to="/" />} />
+                      <Route path="/personnel" element={authService.canAccessAdmin(user) ? <PersonnelView user={user} onImpersonate={handleImpersonate} /> : user.role==='supervisor' ? <OperationalDirectory user={user}/> : <Navigate to="/" />} />
                       <Route path="/companies" element={isSuperAdmin ? <CompaniesView /> : <Navigate to="/" />} />
                       <Route path="/profile" element={<ProfileView user={user} onUpdate={updateUser} t={t} />} />
                       <Route path="/help" element={<HelpView user={user} isMobile={isMobile} t={t} />} />

@@ -24,17 +24,17 @@ export const authService = {
         if (action === 'create') return true;
         if (action === 'update') return isAdmin || isSupervisor;
         if (action === 'delete') return isAdmin;
-        if (action === 'approve') return isAdmin || isSupervisor;
+        if (action === 'approve') return isAdmin;
         break;
 
       case 'projects':
         if (action === 'read') return true;
-        if (action === 'create' || action === 'update' || action === 'delete') return isAdmin || isSupervisor;
+        if (action === 'create' || action === 'update' || action === 'delete') return isAdmin;
         break;
 
       case 'clients':
         if (action === 'read') return isAdmin || isSupervisor;
-        if (action === 'create' || action === 'update' || action === 'delete') return isAdmin || isSupervisor;
+        if (action === 'create' || action === 'update' || action === 'delete') return isAdmin;
         break;
 
       case 'personnel':
